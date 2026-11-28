@@ -2,6 +2,7 @@ import { ArrowDownUp, ChevronDown, ChevronUp, Ellipsis, Flag, ImageOff, Trash2 }
 import type { SyntheticEvent } from "react";
 import { ordinal } from "./boardOrder";
 import { type BoardListing, formatPrice, type Tier, tiers } from "./format";
+import { resizedPhoto } from "./resizedPhoto";
 import { tierName } from "./TierSlab";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -103,7 +104,7 @@ export function MoveSheet({
             <SheetHeader className="flex-row items-center gap-3 px-0 pb-3">
               <span className="flex aspect-video w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-muted text-muted-foreground">
                 {car.coverUrl ? (
-                  <img src={car.coverUrl} alt="" className={cn("size-full object-cover", car.status === "removed" && "grayscale")} />
+                  <img {...resizedPhoto(car.coverUrl, 640, 1280)} alt="" className={cn("size-full object-cover", car.status === "removed" && "grayscale")} />
                 ) : (
                   <ImageOff className="size-4" aria-hidden />
                 )}

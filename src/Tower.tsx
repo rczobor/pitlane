@@ -11,6 +11,7 @@ import { InkMark, SpecMarks } from "./KeySpecLedger";
 import { carPhotoTransition, openCar, priceChange, RemovedBand, useOpenedCar } from "./ListingCard";
 import { PriceChange } from "./PriceChange";
 import { cardSnow } from "./Festive";
+import { resizedPhoto } from "./resizedPhoto";
 import { sectionSlabColor } from "./TierSlab";
 import { keyStep, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { Badge } from "@/components/ui/badge";
@@ -237,7 +238,7 @@ function Photo({ listing }: { listing: BoardListing }) {
     <span className="relative flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-muted text-muted-foreground">
       {listing.coverUrl ? (
         <img
-          src={listing.coverUrl}
+          {...resizedPhoto(listing.coverUrl, 640, 1280)}
           alt=""
           draggable={false}
           loading="lazy"

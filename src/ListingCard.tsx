@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { type Criteria, evaluate } from "../shared/fit";
 import type { Point } from "../shared/geo";
 import { InkMark, KeySpecLedger, SpecRow } from "./KeySpecLedger";
+import { resizedPhoto } from "./resizedPhoto";
 import { TierSlab } from "./TierSlab";
 import {
   type BoardListing,
@@ -143,7 +144,7 @@ function Photo({
     <div className={cn("relative shrink-0 overflow-hidden bg-muted", className)}>
       {listing.coverUrl ? (
         <img
-          src={listing.coverUrl}
+          {...resizedPhoto(listing.coverUrl, 640, 1280)}
           alt=""
           draggable={false}
           loading="lazy"

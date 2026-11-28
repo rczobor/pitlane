@@ -5,6 +5,7 @@ import { type ReactZoomPanPinchRef, TransformComponent, TransformWrapper } from 
 import { Button } from "@/components/ui/button";
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
+import { resizedPhoto } from "./resizedPhoto";
 import { jumpTo, panWithMiddleButton, scrollBehavior, StripArrow, StripTicks, stripEnds, stripFade, usePointed, useStrip } from "./Strip";
 
 export type Photo = { url: string; sourceUrl: string };
@@ -319,7 +320,7 @@ export function Thumbnails({
             )}
           >
             <img
-              src={p.url}
+              {...resizedPhoto(p.url, 320)}
               alt=""
               loading="lazy"
               draggable={false}
@@ -384,7 +385,7 @@ export function PhotoGrid({
               i === index ? "border-foreground" : "border-transparent",
             )}
           >
-            <img src={p.url} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+            <img {...resizedPhoto(p.url, 320)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
           </button>
         </li>
       ))}
