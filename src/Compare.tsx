@@ -24,6 +24,7 @@ import {
 } from "./format";
 import { specTone, specValueText, specVerdict } from "./KeySpecLedger";
 import { NoPhoto } from "./ListingCard";
+import { resizedPhoto } from "./resizedPhoto";
 import { TierSlab } from "./TierSlab";
 
 export const maxCompared = 3;
@@ -218,7 +219,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                 <div className="space-y-2">
                   <div className="aspect-video overflow-hidden rounded-md bg-muted">
                     {car.coverUrl ? (
-                      <img src={car.coverUrl} alt="" className={cn("size-full object-cover", car.status === "removed" && "grayscale")} />
+                      <img {...resizedPhoto(car.coverUrl, 640, 1280)} alt="" className={cn("size-full object-cover", car.status === "removed" && "grayscale")} />
                     ) : (
                       <NoPhoto />
                     )}

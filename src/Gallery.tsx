@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { formatDate } from "./format";
 import { carPhotoTransition, NoPhoto } from "./ListingCard";
 import { type Photo, PhotoCount, PhotoGrid, PhotoViewer, Thumbnails } from "./PhotoViewer";
+import { resizedPhoto } from "./resizedPhoto";
 
 // Theatre mode (T) gives the photos more of the page on wide screens. It is a standing
 // preference, like a video player's: it carries over to the next car and into check
@@ -128,7 +129,7 @@ export function Gallery({ photos, removed, removedAt, className, theatre, onThea
                   {/* A mouse shortcut: keyboards use the Full screen button or F. */}
                   {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
                   <img
-                    src={p.url}
+                    {...resizedPhoto(p.url, 1280)}
                     alt={`${i + 1} of ${photos.length}`}
                     // Off-screen slides sit clipped inside the carousel, so lazy loading would
                     // wait until a slide is already in view; the neighbours load ahead instead.
