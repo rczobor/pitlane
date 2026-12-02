@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "../convex/_generated/api";
 import { formatDateTime } from "./format";
@@ -8,8 +9,7 @@ import { Separator } from "@/components/ui/separator";
 // Listings shared from the phone that nobody has captured yet. The app knows only their
 // links until an agent or the extension saves them, which takes them off this list. How
 // to capture them is on the share landing; the board stays a compact list.
-export function PendingCaptures() {
-  const pending = useQuery(api.captures.pending);
+export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeof api.captures.pending> }) {
   const dismiss = useMutation(api.captures.dismiss);
   if (!pending?.length) return null;
   return (

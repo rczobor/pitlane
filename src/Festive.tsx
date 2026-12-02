@@ -68,7 +68,14 @@ export function DecorationsToggle({ active, onToggle }: { active: boolean; onTog
     <Button variant="ghost" size="sm" onClick={onToggle}>
       <Snowflake data-icon="inline-start" aria-hidden />
       {/* Named by what it does, so it reads as reversible either way. */}
-      <span className="max-sm:sr-only">{active ? "Hide decorations" : "Show decorations"}</span>
+      {/* Both labels share one grid cell, so the nav keeps its width as the label flips and the
+          links beside it stay put. */}
+      <span className="grid max-sm:sr-only">
+        <span className="col-start-1 row-start-1">{active ? "Hide decorations" : "Show decorations"}</span>
+        <span aria-hidden className="invisible col-start-1 row-start-1">
+          {active ? "Show decorations" : "Hide decorations"}
+        </span>
+      </span>
     </Button>
   );
 }
@@ -233,9 +240,9 @@ export function cardSnow(id: string): CSSProperties | undefined {
 }
 
 /** A snow bank along the foot of the page. */
-export function SnowBank() {
+export function SnowBank({ className }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 1440 48" preserveAspectRatio="none" className="block h-10 w-full sm:h-12">
+    <svg aria-hidden viewBox="0 0 1440 48" preserveAspectRatio="none" className={cn("block h-10 w-full shrink-0 sm:h-12", className)}>
       <path
         d="M0 22 C120 8 220 26 360 16 C500 6 620 24 760 14 C900 4 1020 26 1160 16 C1280 8 1380 18 1440 12 V48 H0 Z"
         fill="var(--snow-cap)"

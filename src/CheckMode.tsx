@@ -52,15 +52,23 @@ export function CheckMode({
   // The queue is fixed on entry, so confirming a spec does not reshuffle what is left.
   const [queue] = useState(() => keySpecs.filter((s) => s.source !== "you").map((s) => s.id));
   const [position, setPosition] = useState(0);
-  const spec = keySpecs.find((s) => s.id === queue[position]);
-  const def = board.keySpecs.find((s) => s.id === spec?.id);
-  const options =
-    spec?.kind === "check"
-      ? [
-          { value: "yes", label: "Yes" },
-          { value: "no", label: "No" },
-        ]
-      : (def?.choices ?? []).map((c) => ({ value: c, label: c }));
+  // Every step of the queue: the page lays them all out, one visible, so the actions under
+  // them never move as the steps' values wrap onto more or fewer rows.
+  const steps = queue.flatMap((id) => {
+    const spec = keySpecs.find((s) => s.id === id);
+    if (!spec) return [];
+    const def = board.keySpecs.find((s) => s.id === id);
+    const options =
+      spec.kind === "check"
+        ? [
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]
+        : (def?.choices ?? []).map((c) => ({ value: c, label: c }));
+    return [{ spec, options, preferred: preferredFor(def, modelId) }];
+  });
+  const spec = steps[position]?.spec;
+  const options = steps[position]?.options ?? [];
 
   const advance = () => setPosition((p) => Math.min(p + 1, queue.length));
   const back = () => setPosition((p) => Math.max(p - 1, 0));
@@ -100,11 +108,8 @@ export function CheckMode({
 
   const step = (inViewer: boolean) => (
     <CheckStep
-      queue={queue.map((id) => ({ id, name: keySpecs.find((s) => s.id === id)?.name }))}
+      steps={steps}
       position={position}
-      spec={spec}
-      options={options}
-      preferred={preferredFor(def, modelId)}
       pick={pick}
       advance={advance}
       back={back}
@@ -143,26 +148,21 @@ export function CheckMode({
 // by the next key press. While the viewer is open its step takes focus, never the page's behind
 // it: focus there can fall to the body (an answered last spec unmounts its buttons).
 function CheckStep({
-  queue,
+  steps,
   position,
-  spec,
-  options,
-  preferred,
   pick,
   advance,
   back,
   inViewer,
 }: {
-  queue: { id: string; name: string | undefined }[];
+  steps: { spec: ResolvedSpec; options: { value: string; label: string }[]; preferred: string[] }[];
   position: number;
-  spec: ResolvedSpec | undefined;
-  options: { value: string; label: string }[];
-  preferred: string[];
   pick: (value: string) => void;
   advance: () => void;
   back: () => void;
   inViewer: boolean;
 }) {
+  const spec = steps[position]?.spec;
   const stepRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (inViewer || !document.querySelector("[data-photo-viewer]")) stepRef.current?.focus({ preventScroll: true });
@@ -170,7 +170,7 @@ function CheckStep({
   return (
     <div ref={stepRef} tabIndex={-1} className="space-y-6 outline-none">
       <ol aria-label="Progress" className="flex gap-1">
-        {queue.map(({ id, name }, i) => (
+        {steps.map(({ spec: { id, name } }, i) => (
           <li
             key={id}
             aria-label={name}
@@ -181,70 +181,110 @@ function CheckStep({
       </ol>
       {spec ? (
         <div className="space-y-4">
-          <div>
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {position + 1} of {queue.length}
-            </p>
-            <h2 className={cn("condensed leading-none font-extrabold", inViewer ? "text-3xl" : "text-4xl")}>{spec.name}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {spec.source === "listing"
-                ? `The listing says ${spec.kind === "check" ? (spec.value === "yes" ? "yes" : "no") : spec.value}.`
-                : spec.source === "you"
-                  ? `You set ${spec.value}.`
-                  : "The listing does not say."}
-              {preferred.length > 0 && ` You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}.`}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {options.map((o, i) => (
-              <Button
-                key={o.value}
-                type="button"
-                variant="outline"
-                size="lg"
-                aria-pressed={spec.value === o.value && spec.source === "you"}
-                onClick={() => pick(o.value)}
-                className={cn(
-                  "h-11 gap-2",
-                  spec.value === o.value && spec.source === "listing" && "border-dashed border-foreground/60",
-                  spec.value === o.value && spec.source === "you" && "bg-foreground text-background hover:bg-foreground/90",
-                )}
-              >
-                {i < 9 && <Kbd>{i + 1}</Kbd>}
-                {o.label}
-              </Button>
+          {/* One grid cell holds every step, the current one visible: the cell keeps the
+              tallest step's height, so the actions under it stay where the pointer is. */}
+          <div className="grid">
+            {steps.map((step, i) => (
+              <div key={step.spec.id} className={cn("col-start-1 row-start-1 space-y-4", i !== position && "invisible")}>
+                <SpecQuestion {...step} index={i} count={steps.length} pick={pick} inViewer={inViewer} />
+              </div>
             ))}
-            {spec.kind === "choice" && <OtherChoice onAdd={pick} />}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* One row on every step: a long value truncates in Confirm (the question above spells
+              it out) instead of wrapping Skip and Back onto a second row that the next step drops. */}
+          <div className="flex items-center gap-2">
             {spec.source === "listing" && spec.value && (
-              <Button type="button" onClick={() => pick(spec.value!)}>
-                Confirm {spec.kind === "check" ? (spec.value === "yes" ? "Yes" : "No") : spec.value}
+              <Button type="button" className="min-w-0 shrink" onClick={() => pick(spec.value!)}>
+                <span className="truncate">
+                  Confirm {spec.kind === "check" ? (spec.value === "yes" ? "Yes" : "No") : spec.value}
+                </span>
                 <Kbd className="ml-1">Enter</Kbd>
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={advance}>
-              Skip
-              <Kbd className="ml-1">{inViewer ? "J" : <ArrowRight role="img" aria-label="Right arrow" className="size-3" />}</Kbd>
-            </Button>
-            <Button type="button" variant="ghost" disabled={position === 0} onClick={back}>
-              Back
-              <Kbd className="ml-1">{inViewer ? "K" : <ArrowLeft role="img" aria-label="Left arrow" className="size-3" />}</Kbd>
-            </Button>
+            {/* At the row's end, so the Confirm label's length never moves them between steps. */}
+            <span className="ml-auto flex gap-2">
+              <Button type="button" variant="ghost" onClick={advance}>
+                Skip
+                <Kbd className="ml-1">{inViewer ? "J" : <ArrowRight role="img" aria-label="Right arrow" className="size-3" />}</Kbd>
+              </Button>
+              <Button type="button" variant="ghost" disabled={position === 0} onClick={back}>
+                Back
+                <Kbd className="ml-1">{inViewer ? "K" : <ArrowLeft role="img" aria-label="Left arrow" className="size-3" />}</Kbd>
+              </Button>
+            </span>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           <h2 className={cn("condensed leading-none font-extrabold", inViewer ? "text-3xl" : "text-4xl")}>
-            {queue.length === 0 ? "Nothing to check" : "All checked"}
+            {steps.length === 0 ? "Nothing to check" : "All checked"}
           </h2>
           <p className="text-muted-foreground">
-            {queue.length === 0
+            {steps.length === 0
               ? "Every key spec on this car is already yours."
               : "Skipped specs stay as they were; check them again any time."}
           </p>
         </div>
       )}
     </div>
+  );
+}
+
+// One step's question: where it is in the queue, what the listing says, and the values to pick.
+function SpecQuestion({
+  spec,
+  options,
+  preferred,
+  index,
+  count,
+  pick,
+  inViewer,
+}: {
+  spec: ResolvedSpec;
+  index: number;
+  count: number;
+  options: { value: string; label: string }[];
+  preferred: string[];
+  pick: (value: string) => void;
+  inViewer: boolean;
+}) {
+  return (
+    <>
+      <div>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {index + 1} of {count}
+        </p>
+        <h2 className={cn("condensed leading-none font-extrabold", inViewer ? "text-3xl" : "text-4xl")}>{spec.name}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {spec.source === "listing"
+            ? `The listing says ${spec.kind === "check" ? (spec.value === "yes" ? "yes" : "no") : spec.value}.`
+            : spec.source === "you"
+              ? `You set ${spec.value}.`
+              : "The listing does not say."}
+          {preferred.length > 0 && ` You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}.`}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o, i) => (
+          <Button
+            key={o.value}
+            type="button"
+            variant="outline"
+            size="lg"
+            aria-pressed={spec.value === o.value && spec.source === "you"}
+            onClick={() => pick(o.value)}
+            className={cn(
+              "h-11 gap-2",
+              spec.value === o.value && spec.source === "listing" && "border-dashed border-foreground/60",
+              spec.value === o.value && spec.source === "you" && "bg-foreground text-background hover:bg-foreground/90",
+            )}
+          >
+            {i < 9 && <Kbd>{i + 1}</Kbd>}
+            {o.label}
+          </Button>
+        ))}
+        {spec.kind === "choice" && <OtherChoice onAdd={pick} />}
+      </div>
+    </>
   );
 }

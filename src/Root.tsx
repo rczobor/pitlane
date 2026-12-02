@@ -20,8 +20,9 @@ function SignedIn() {
   const { user } = useUser();
   const name = user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "";
   const board = useQuery(api.board.get);
-  // Unused here: subscribed so PendingCaptures, above the board's lanes, has its list on the
-  // board's first render, before the router restores the board's scroll (see main.tsx).
+  // Unused here: kept subscribed across pages so the board, which waits for this list (it sits
+  // above the lanes), draws at once on the way back, before the router restores its scroll
+  // (see main.tsx).
   useQuery(api.captures.pending);
   const ensureUser = useMutation(api.users.ensureUser);
   const [failed, setFailed] = useState(false);
@@ -47,7 +48,10 @@ function SignedIn() {
   if (board === null) return null;
 
   return (
-    <>
+    // At least a screen tall with the snow bank pushed to its foot: a page still loading (or a
+    // short one) then keeps the bank at the bottom of the screen instead of right under its
+    // content, where it would jump down as the page fills in.
+    <div className="flex min-h-svh flex-col">
       <header
         className={cn(
           // Wraps the nav under the wordmark when both do not fit: in season the tree and the
@@ -103,7 +107,9 @@ function SignedIn() {
             <span className="max-sm:sr-only">Specs</span>
           </Link>
           {festive.season && <DecorationsToggle active={festive.active} onToggle={festive.toggle} />}
-          <div className="ml-2 flex">
+          {/* Sized like Clerk's avatar, which mounts a moment after the rest of the header:
+              without the room kept, every link in the nav would slide left when it lands. */}
+          <div className="ml-2 flex size-7">
             <UserButton appearance={user && !user.hasImage ? inkAvatar(name.charAt(0).toUpperCase()) : undefined} />
           </div>
         </nav>
@@ -111,18 +117,20 @@ function SignedIn() {
       <Outlet />
       {festive.active && (
         <>
-          <SnowBank />
+          <SnowBank className="mt-auto" />
           <Snowfall />
         </>
       )}
-    </>
+    </div>
   );
 }
 
 function SignInScreen() {
   const festive = useFestive();
   return (
-    <main className="relative grid min-h-svh lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    // content-start: on phones the rows stack, and a stretched grid would hand the empty
+    // screen to the pit board until Clerk's form mounts below it, then shrink it.
+    <main className="relative grid min-h-svh content-start lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       {/* The pit board: the product's signature, the only yellow on the screen. In season it
           snows on the board itself, behind the wordmark: there is nothing on it to misread. */}
       <div className="relative isolate flex min-h-[28svh] items-end overflow-hidden bg-signal px-4 pt-10 pb-6 text-signal-foreground sm:px-8 lg:min-h-svh lg:px-12 lg:pb-12">

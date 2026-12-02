@@ -37,7 +37,10 @@ export function ListingPage({ listingId }: { listingId: string }) {
   const [exitOpen, setExitOpen] = useState(false);
   const navigate = useNavigate();
 
-  if (listing === undefined) return <ListingSkeleton />;
+  // The board holds the car's model, its place in the tier and the key-spec definitions, which
+  // sit above the fold (the model picker, the key specs). Drawing the car before they arrive
+  // would push the page down as each one lands, so wait for both. From the board it is already here.
+  if (listing === undefined || board === undefined) return <ListingSkeleton theatre={theatre} />;
   if (listing === null && leaving) return null;
   if (listing === null) {
     return (
@@ -445,14 +448,30 @@ function BackLink() {
   );
 }
 
-function ListingSkeleton() {
+// The page's frame while it loads: the back link, the photo and the price column where the
+// car's will land, so nothing jumps when it arrives. A screen tall, as the car's page always is.
+function ListingSkeleton({ theatre }: { theatre: boolean }) {
   return (
-    <main className="grid max-w-[1600px] gap-8 px-4 pt-12 sm:px-8 lg:grid-cols-[3fr_2fr]" aria-busy="true">
-      <Skeleton className="aspect-[4/3] rounded-xl" />
-      <div className="space-y-4">
-        <Skeleton className="h-6 w-3/4" />
-        <Skeleton className="h-12 w-1/2" />
-        <Skeleton className="h-48" />
+    <main className="min-h-svh max-w-[1600px] px-4 pb-16 sm:px-8" aria-busy="true">
+      <BackLink />
+      <div className={cn("mt-2 flex flex-col gap-7 lg:grid lg:items-start lg:gap-x-11", galleryColumns(theatre))}>
+        {/* The photo edge to edge on phones, then the thumbnail strip in the page's gutter. */}
+        <div className="max-sm:-mx-4">
+          <Skeleton className="aspect-[4/3] rounded-none sm:rounded-xl" />
+          <Skeleton className="mt-2 h-24 max-sm:mx-4" />
+        </div>
+        <div className="space-y-3.5">
+          {/* The title: two lines on phones, one beside the photos. */}
+          <Skeleton className="h-12 w-3/4 sm:h-6.5" />
+          <div className="flex gap-4">
+            <Skeleton className="h-40 w-21 shrink-0 sm:h-48 sm:w-27" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-12 w-1/2" />
+            </div>
+          </div>
+          <Skeleton className="h-48" />
+        </div>
       </div>
     </main>
   );

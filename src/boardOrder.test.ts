@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { type Lanes, lotNumbers, ordinal, rankIn, stepCar } from "./boardOrder";
+import type { Id } from "../convex/_generated/dataModel";
+import { type Lanes, lotNumbers, moveLocally, ordinal, rankIn, stepCar } from "./boardOrder";
 
 const lanes: Lanes = { S: ["s1"], A: ["a1", "a2"], B: [], watching: ["w1"], rejected: [] };
 
@@ -51,4 +52,23 @@ test("ordinals", () => {
     "22nd",
     "103rd",
   ]);
+});
+
+test("a move shows on the board and on the car's page together, before the server answers", () => {
+  const queries = new Map<string, unknown>([
+    ["board", { listings: [{ listingId: "a1", tier: "A", rank: 10 }, { listingId: "w1", tier: "watching", rank: 30 }] }],
+    ["listing:a1", { listingId: "a1", tier: "A", title: "Car" }],
+  ]);
+  const key = (args: Record<string, unknown>) => ("listingId" in args ? `listing:${String(args.listingId)}` : "board");
+  // The two queries this update touches, keyed by their arguments.
+  const store = {
+    getQuery: (_query: unknown, args: Record<string, unknown>) => queries.get(key(args)),
+    setQuery: (_query: unknown, args: Record<string, unknown>, value: unknown) => void queries.set(key(args), value),
+    getAllQueries: () => [],
+  } as unknown as Parameters<typeof moveLocally>[0];
+
+  moveLocally(store, { listingId: "a1" as Id<"listings">, tier: "S", rank: 5 });
+
+  expect(queries.get("board")).toMatchObject({ listings: [{ listingId: "a1", tier: "S", rank: 5 }, { tier: "watching" }] });
+  expect(queries.get("listing:a1")).toMatchObject({ tier: "S", title: "Car" });
 });

@@ -25,6 +25,23 @@ const tierOrder = tiers.map((t) => t.tier);
 const isGone = (car: BoardListing) => car.status !== "available" || car.tier === "rejected";
 const placeKey = ({ lat, lng }: Point) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
+// MapView's frame while the board loads: its heading row (wrapping the same way) and the map's
+// box at the map's own height, so the map opens where it will stay.
+function MapSkeleton() {
+  return (
+    <div aria-busy="true">
+      <div className="mt-4 mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="space-y-1">
+          <h1 className="condensed text-4xl leading-none font-extrabold">Map</h1>
+          <Skeleton className="h-6 w-40" />
+        </div>
+        <Skeleton className="h-10 w-72 max-w-full" />
+      </div>
+      {mapboxToken && <Skeleton className="h-[50svh] min-h-72 rounded-lg sm:h-[60svh]" />}
+    </div>
+  );
+}
+
 export function MapPage() {
   const board = useQuery(api.board.get);
   return (
@@ -33,7 +50,7 @@ export function MapPage() {
         <ArrowLeft data-icon="inline-start" aria-hidden />
         Board
       </Link>
-      {board ? <MapView board={board} /> : <Skeleton className="mt-4 h-[60svh] rounded-lg" />}
+      {board ? <MapView board={board} /> : <MapSkeleton />}
     </main>
   );
 }

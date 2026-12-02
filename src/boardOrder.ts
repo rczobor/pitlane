@@ -1,3 +1,6 @@
+import type { OptimisticLocalStore } from "convex/browser";
+import type { FunctionArgs } from "convex/server";
+import { api } from "../convex/_generated/api";
 import { type Tier, tiers } from "./format";
 
 // The board's order as plain data: car ids per tier, best first. Drags, the keyboard and the
@@ -77,4 +80,23 @@ export function ordinal(n: number) {
   const tens = n % 100;
   const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${suffix}`;
+}
+
+// A move as the board and the car page show it before the server answers. The car page reads
+// the tier from the car's own query and its place from the board's, so both move together:
+// otherwise the board would have the car in its new tier while the page still showed the old
+// one, find no place for it there, and drop the place line for a moment.
+export function moveLocally(
+  store: OptimisticLocalStore,
+  { listingId, tier, rank }: FunctionArgs<typeof api.board.move>,
+) {
+  const board = store.getQuery(api.board.get, {});
+  if (board) {
+    store.setQuery(api.board.get, {}, {
+      ...board,
+      listings: board.listings.map((l) => (l.listingId === listingId ? { ...l, tier, rank } : l)),
+    });
+  }
+  const car = store.getQuery(api.board.listing, { listingId });
+  if (car) store.setQuery(api.board.listing, { listingId }, { ...car, tier });
 }

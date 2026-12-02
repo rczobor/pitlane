@@ -42,12 +42,41 @@ export function Compare({ ids }: { ids: string[] }) {
         Board
       </Link>
       <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Compare</h1>
-      {board ? (
-        <CompareTable board={board} ids={ids} onChange={setIds} />
-      ) : (
-        <Skeleton className="mt-8 h-96" />
-      )}
+      {board ? <CompareTable board={board} ids={ids} onChange={setIds} /> : <CompareSkeleton cars={Math.min(ids.length, maxCompared)} />}
     </main>
+  );
+}
+
+// The comparison's own frame while the board loads: the picker on its own, or the cars' header
+// cells over the rows, at the table's column widths, so the cars land where they will stay.
+function CompareSkeleton({ cars }: { cars: number }) {
+  if (cars === 0) {
+    return (
+      <div className="mt-6 max-w-md space-y-3" aria-busy="true">
+        <p className="text-muted-foreground">Pick up to {maxCompared} cars to see them side by side.</p>
+        <Skeleton className="h-8" />
+      </div>
+    );
+  }
+  const columns = cars + (cars < maxCompared ? 1 : 0);
+  return (
+    <div className="-mx-4 mt-6 overflow-hidden px-4 sm:mx-0 sm:px-0" aria-busy="true">
+      {/* A screen tall: the rows run past the fold once the cars arrive. */}
+      <div className="flex min-h-svh" style={{ minWidth: `${8 + columns * 12}rem` }}>
+        <div className="w-32 shrink-0 sm:w-44" />
+        {Array.from({ length: columns }, (_, i) => (
+          <div key={i} className="min-w-0 flex-1 space-y-2 px-3">
+            {i < cars && (
+              <>
+                <Skeleton className="aspect-video rounded-md" />
+                <Skeleton className="h-4.5 w-1/2" />
+                <Skeleton className="h-10" />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

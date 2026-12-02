@@ -16,6 +16,26 @@ import { type BoardData, type BoardListing, type BoardModel, type KeySpecDef, ty
 import { ListingCard } from "./ListingCard";
 import { preferenceLabel } from "./SpecEditor";
 
+// The form's opening while the board loads: the Models heading and rows the height of a model's
+// fields. At least a screen tall, since the form's length depends on the models and key specs,
+// so the section under it never shows first and then gets pushed away.
+function SettingsSkeleton() {
+  return (
+    <div className="mt-8 min-h-svh max-w-3xl space-y-3" aria-busy="true">
+      <h2 className="font-semibold">Models</h2>
+      <Separator />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="space-y-2 py-3 first:pt-1">
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-8 w-40" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Settings() {
   const board = useQuery(api.board.get);
   return (
@@ -31,7 +51,7 @@ export function Settings() {
         are what decide a car's tier; the order here is the order they show on cards.
       </p>
       </div>
-      {board ? <SettingsForm board={board} /> : <Skeleton className="mt-8 h-96 max-w-3xl" />}
+      {board ? <SettingsForm board={board} /> : <SettingsSkeleton />}
       <section aria-labelledby="agents-heading" className="mt-16 max-w-3xl space-y-3">
         <h2 id="agents-heading" className="font-semibold">
           Where cars come from
