@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../convex/_generated/api";
 import { toCheck } from "../shared/fit";
 import { type CarAction, MoveSheet } from "./BoardActions";
-import { laneIds, laneOf, type Lanes, lotNumbers, ordinal, placeCar, rankIn, stepCar } from "./boardOrder";
+import { laneIds, laneOf, type Lanes, lotNumbers, moveLocally, ordinal, placeCar, rankIn, stepCar } from "./boardOrder";
 import { Catalogue } from "./Catalogue";
 import { type BoardData, type BoardListing, checkLabel, formatDateTime, tiers } from "./format";
 import type { CardProps } from "./ListingCard";
@@ -16,6 +16,7 @@ import { Tower } from "./Tower";
 import type { TierViewProps } from "./useTierDrag";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -36,6 +37,8 @@ const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedi
 
 export function Board() {
   const board = useQuery(api.board.get);
+  // Shared cars sit above the tiers; drawing the tiers first would push them down when these land.
+  const pending = useQuery(api.captures.pending);
   const search = useSearch({ from: "/" });
   const { model, check, removed } = search;
   useEffect(() => {
@@ -59,7 +62,7 @@ export function Board() {
     link?.scrollIntoView({ block: "nearest" });
   });
 
-  if (!board) return <BoardSkeleton />;
+  if (!board || pending === undefined) return <BoardSkeleton wide={wide} />;
   // One board for every model; picking a model shows that model's own tier list.
   const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
   const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
@@ -170,7 +173,7 @@ export function Board() {
         </div>
       )}
       {/* Shared cars have no model or specs yet, so filtered views leave them out. */}
-      {!filter && !check && <PendingCaptures />}
+      {!filter && !check && <PendingCaptures pending={pending} />}
       {!filter && !check && !empty && !wide && (
         <p className="mb-3 text-[0.8125rem] text-muted-foreground">
           <b className="font-semibold text-foreground">{visible.length}</b> {visible.length === 1 ? "car" : "cars"} ranked
@@ -322,28 +325,45 @@ function BoardFilters({
   );
 }
 
-function BoardSkeleton() {
+// Stands in for the board in its own frame: the filter strip, then each tier's pit board and
+// a car under it, with the catalogue's and the tower's spacing, so the board lands in place.
+function BoardSkeleton({ wide }: { wide: boolean }) {
   return (
-    <main className="space-y-3 px-4 sm:px-8" aria-busy="true">
-      {tiers.map(({ tier }) => (
-        <Skeleton key={tier} className="h-40 rounded-lg" />
-      ))}
+    <main className="px-4 pb-16 sm:px-8" aria-busy="true">
+      {/* The filter strip: h-8 chips, pb-1, mb-4. */}
+      <Skeleton className="mb-5 h-8 max-w-2xl" />
+      {wide
+        ? tiers.map(({ tier }, i) => (
+            <div
+              key={tier}
+              className={cn(
+                "-mx-4 px-4 pt-7 pb-9 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-start lg:gap-6",
+                i > 0 && "border-t",
+              )}
+            >
+              <Skeleton className="mb-4 h-14 rounded-md lg:mb-0 lg:h-37" />
+              <Skeleton className="aspect-video rounded-md lg:aspect-auto lg:h-72" />
+            </div>
+          ))
+        : (
+            <>
+              {/* The phone board's "N cars ranked" line. */}
+              <Skeleton className="mb-3 h-5 w-52" />
+              {tiers.map(({ tier }, i) => (
+                <div key={tier} className={i === 0 ? "mt-2.5" : "mt-4"}>
+                  <Skeleton className="h-11 rounded-md" />
+                  <Skeleton className="mt-2 aspect-[3/2] rounded-md" />
+                </div>
+              ))}
+            </>
+          )}
     </main>
   );
 }
-
 
 const hasRemoved = (listings: BoardListing[]) => listings.some((l) => l.status === "removed");
 
 // Moves the car locally at once (board and car page); Convex replaces this with the server's answer.
 export function useMoveListing() {
-  return useMutation(api.board.move).withOptimisticUpdate((store, { listingId, tier, rank }) => {
-    const board = store.getQuery(api.board.get, {});
-    if (!board) return;
-    store.setQuery(
-      api.board.get,
-      {},
-      { ...board, listings: board.listings.map((l) => (l.listingId === listingId ? { ...l, tier, rank } : l)) },
-    );
-  });
+  return useMutation(api.board.move).withOptimisticUpdate(moveLocally);
 }

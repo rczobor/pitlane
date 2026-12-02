@@ -40,6 +40,10 @@ export function SpecReadout({ listingId, modelId, keySpecs, board }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   const save = (specId: string, value: string | null) => void setValue({ listingId, specId, value });
   const [openId, setOpenId] = useState<string | null>(null);
+  // Specs confirmed on this visit keep a mark where their Confirm button was. Without it the
+  // sector shrinks as the button goes, and on phones the next row's Confirm jumps up under
+  // the thumb working through them.
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const editorId = useId();
   if (keySpecs.length === 0) return null;
   const open = keySpecs.find((s) => s.id === openId);
@@ -99,13 +103,31 @@ export function SpecReadout({ listingId, modelId, keySpecs, board }: Props) {
                   size="sm"
                   className="h-9 self-start sm:h-7"
                   aria-label={`Confirm ${spec.name}: ${specValueText(spec)}`}
-                  onClick={() => save(spec.id, spec.value)}
+                  onClick={() => {
+                    setConfirmed((ids) => new Set(ids).add(spec.id));
+                    save(spec.id, spec.value);
+                  }}
                 >
                   <Check data-icon="inline-start" aria-hidden />
                   Confirm
                 </Button>
               )}
-              {breaker && <InkMark mark="breaker" className="self-start" />}
+              {spec.source === "you" && confirmed.has(spec.id) ? (
+                // The button's height and padding, so the sector keeps its size. A confirmed
+                // deal-breaker shows its mark here, in place of the word, rather than on a new line.
+                <p className="flex h-9 items-center gap-1 self-start px-2.5 text-[0.8rem] font-medium text-muted-foreground sm:h-7">
+                  {breaker ? (
+                    <InkMark mark="breaker" />
+                  ) : (
+                    <>
+                      <Check className="size-3.5" aria-hidden />
+                      Confirmed
+                    </>
+                  )}
+                </p>
+              ) : (
+                breaker && <InkMark mark="breaker" className="self-start" />
+              )}
               {/* A fixed two-line foot pinned to the sector's bottom, so every Change in a row
                   sits at one height: the source with Change, then the preference. Neither
                   line wraps; a sector too narrow for "From listing" says "Listing". */}

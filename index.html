@@ -10,6 +10,16 @@
     <meta name="theme-color" content="#e4e5e0" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1d2023" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-title" content="Pitlane" />
+    <!-- The Latin face of every word on screen. Fetched with the page rather than once the
+         styles apply, so text first renders in Archivo instead of reflowing when it swaps in
+         (condensed Archivo is far narrower than any fallback). Same file as styles.css's import. -->
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <title>Pitlane</title>
   </head>
   <body>

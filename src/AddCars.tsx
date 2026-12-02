@@ -116,7 +116,7 @@ export function AddCars() {
                 Server URL
               </h3>
               <Separator />
-              {url ? <CopyField value={url} /> : <Skeleton className="h-10" />}
+              {url ? <CopyField value={url} /> : <Skeleton className="h-9.5" />}
               <p className="text-muted-foreground">
                 You sign in to Pitlane when you add it, so nothing else needs to be copied.
               </p>
@@ -144,7 +144,7 @@ export function AddCars() {
             <Guide id="claude-code" title="Claude Code" source="https://code.claude.com/docs/en/mcp">
               <Step>
                 <p>Run this in a terminal:</p>
-                {url ? <CopyField value={`claude mcp add --transport http pitlane ${url}`} /> : <Skeleton className="h-10" />}
+                {url ? <CopyField value={`claude mcp add --transport http pitlane ${url}`} /> : <Skeleton className="h-9.5" />}
               </Step>
               <Step>
                 In Claude Code, run <Menu>/mcp</Menu>, pick pitlane and sign in.
@@ -310,7 +310,16 @@ export function CopyField({ value }: { value: string }) {
         }}
       >
         {copied ? <Check data-icon="inline-start" aria-hidden /> : <Copy data-icon="inline-start" aria-hidden />}
-        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+        {/* Both labels share one grid cell, so the button keeps the wider one's width and the
+            field beside it does not shrink and grow back as the label flips. */}
+        <span className="grid justify-items-start">
+          <span aria-live="polite" className="col-start-1 row-start-1">
+            {copied ? "Copied" : "Copy"}
+          </span>
+          <span aria-hidden className="invisible col-start-1 row-start-1">
+            Copied
+          </span>
+        </span>
       </Button>
     </div>
   );
