@@ -30,6 +30,7 @@
     "convex",
     "shared",
     "extension",
+    "scripts",
     "src",
     "*.ts"
   ],
