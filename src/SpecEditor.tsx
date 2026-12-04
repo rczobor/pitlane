@@ -99,7 +99,7 @@ function SheetRow({
       <div className="contents sm:col-start-2 sm:row-span-2 sm:block sm:pt-1.5">
         <p
           id={nameId}
-          className="condensed col-start-2 row-start-1 text-xs leading-tight font-bold tracking-wide break-words text-muted-foreground uppercase"
+          className="condensed col-start-2 row-start-1 text-[0.8125rem] leading-tight font-bold tracking-wide break-words text-muted-foreground uppercase"
         >
           {spec.name}
         </p>
