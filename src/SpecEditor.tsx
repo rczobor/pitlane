@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { avoidedFor, preferredFor } from "../shared/fit";
+import { preferredFor } from "../shared/fit";
 import { InkMark, specVerdict } from "./KeySpecLedger";
 import type { BoardData, KeySpecDef, ResolvedSpec } from "./format";
 
@@ -33,9 +33,8 @@ type Props = {
 
 // The car's key specs as a build sheet: one row per spec in the board's priority order, with
 // every value showing as a chip, so setting a value, or confirming the listing's (its dashed
-// chip), is one tap. Each row says where its value came from; the preference sits under the
-// chips. Nothing appears or disappears in a row as values change, so the rows below never move
-// under a thumb working down the list.
+// chip), is one tap. Each row says where its value came from; a preference the value misses
+// sits under the chips.
 export function SpecSheet({ listingId, modelId, keySpecs, board }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   if (keySpecs.length === 0) return null;
@@ -73,9 +72,12 @@ function SheetRow({
   const [adding, setAdding] = useState(false);
   const { breaker } = specVerdict(spec, def, modelId);
   const preferred = preferredFor(def, modelId);
-  // Always names the value: a bare "Preferred" under the first chip read as that chip.
+  // Only while the value misses it: on a met row it would repeat the chip above it. It always
+  // names the value: a bare "Preferred" under the first chip read as that chip.
   const preference =
-    preferred.length > 0 ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}` : undefined;
+    preferred.length > 0 && !(spec.value !== null && preferred.includes(spec.value))
+      ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
+      : undefined;
   const choices = def?.choices ?? [];
   const options =
     spec.kind === "check"
@@ -188,8 +190,7 @@ function SheetRow({
           {adding && <NewValueForm onAdd={onSave} onClose={() => setAdding(false)} />}
         </div>
       </div>
-      {(preferred.length > 0 || avoidedFor(def, modelId).length > 0) && (
-        // Present whenever the spec has a preference, so a deal-breaker tag never adds a line.
+      {(breaker || preference) && (
         <p className="col-span-3 row-start-3 -mt-0.5 flex min-h-5 items-center gap-2 text-xs text-muted-foreground sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:mt-0">
           {breaker && <InkMark mark="breaker" />}
           {preference}
