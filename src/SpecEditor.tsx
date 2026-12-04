@@ -146,8 +146,9 @@ function SheetRow({
                   value={o.value}
                   className={cn(
                     "h-10 sm:h-8",
+                    // Dashed and unfilled, as on the cards: a fill means confirmed.
                     listing &&
-                      "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-secondary/60 data-pressed:font-semibold data-pressed:text-foreground",
+                      "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-transparent data-pressed:font-semibold data-pressed:text-foreground",
                   )}
                 >
                   {o.label}
