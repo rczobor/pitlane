@@ -111,13 +111,14 @@ function SheetRow({
     <div
       className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-2 py-3 shadow-[0_-1px_0_var(--border)] first:pt-0 first:shadow-none last:pb-0 sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)] sm:items-start sm:gap-x-3 sm:gap-y-1.5"
     >
-      <span className="condensed row-start-1 text-[0.9375rem] leading-none font-extrabold sm:row-span-2 sm:leading-8">
+      {/* The rank is quieter than the name: the eye scans down by spec. */}
+      <span className="condensed row-start-1 text-[0.9375rem] leading-none font-extrabold text-muted-foreground sm:row-span-2 sm:leading-8">
         {index + 1}
       </span>
       <div className="contents sm:col-start-2 sm:row-span-2 sm:block sm:pt-1.5">
         <p
           id={nameId}
-          className="condensed col-start-2 row-start-1 text-[0.8125rem] leading-tight font-bold tracking-wide break-words text-muted-foreground uppercase"
+          className="condensed col-start-2 row-start-1 text-[0.8125rem] leading-tight font-bold tracking-wide break-words uppercase"
         >
           {spec.name}
         </p>
