@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd as KbdBase } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
-import type { BoardData, ResolvedSpec } from "./format";
+import type { BoardSpecs, ResolvedSpec } from "./format";
 import { Gallery, galleryColumns } from "./Gallery";
 import { OtherChoice, preferenceLabel } from "./SpecEditor";
 
@@ -19,7 +19,7 @@ type Props = {
   photos: { url: string; sourceUrl: string }[];
   removed: boolean;
   removedAt?: number;
-  board: BoardData;
+  board: BoardSpecs;
   onDone: () => void;
   theatre: boolean;
   onTheatreToggle: () => void;

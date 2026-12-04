@@ -22,17 +22,28 @@ import { ListingPage } from "./ListingPage";
 import { Root } from "./Root";
 import { Settings } from "./Settings";
 import { Share } from "./Share";
+import { SharedCar } from "./SharedCar";
 import { UpdatePrompt } from "./UpdatePrompt";
 import "./styles.css";
 
 const convex = new ConvexReactClient(import.meta.env.CONVEX_URL);
 
-const rootRoute = createRootRoute({ component: Root });
+const rootRoute = createRootRoute();
+// Every page of the app sits behind sign-in (Root); a shared car's link sits beside it.
+const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: Root });
+// A read-only car for anyone holding the link, signed in or not (see convex/shares.ts).
+const sharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/s/$token",
+  component: function SharedRoute() {
+    return <SharedCar token={sharedRoute.useParams().token} />;
+  },
+});
 // `model` narrows the board to one model: that model's own tier list. `check` keeps only
 // cars with key specs still to check (from the listing or unknown).
 // Removed ads are usually noise, so the board hides them unless `removed` asks for them.
 const boardRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/",
   validateSearch: (search: Record<string, unknown>): BoardSearch => ({
     ...(typeof search.model === "string" && { model: search.model }),
@@ -43,7 +54,7 @@ const boardRoute = createRoute({
 });
 // `ids` is a comma-separated list, so a comparison is a plain shareable URL.
 const compareRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/compare",
   validateSearch: (search: Record<string, unknown>): { ids?: string } =>
     typeof search.ids === "string" ? { ids: search.ids } : {},
@@ -54,17 +65,17 @@ const compareRoute = createRoute({
 });
 // `car` selects the place of that car. The map library is large, so it loads with this page only.
 const mapRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/map",
   validateSearch: (search: Record<string, unknown>): { car?: string } =>
     typeof search.car === "string" ? { car: search.car } : {},
   component: lazyRouteComponent(() => import("./MapPage"), "MapPage"),
 });
-const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: Settings });
-const addRoute = createRoute({ getParentRoute: () => rootRoute, path: "/add", component: AddCars });
+const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings", component: Settings });
+const addRoute = createRoute({ getParentRoute: () => appRoute, path: "/add", component: AddCars });
 // The assistants' guide lived here before the extension joined it; old links and bookmarks still work.
 const connectRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/connect",
   beforeLoad: () => {
     throw redirect({ to: "/add", replace: true });
@@ -72,7 +83,7 @@ const connectRoute = createRoute({
 });
 // The installed app's share target: the share sheet passes these three fields.
 const shareRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/share",
   validateSearch: (search: Record<string, unknown>): { title?: string; text?: string; url?: string } => ({
     ...(typeof search.title === "string" && { title: search.title }),
@@ -84,7 +95,7 @@ const shareRoute = createRoute({
   },
 });
 const listingRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/listings/$listingId",
   // Holds a click from the board until the car's data is here, but never long, so the page
   // arrives whole and its photo morphs out of the card rather than into a skeleton. The
@@ -119,14 +130,17 @@ addEventListener("popstate", (event) => {
 
 const router = createRouter({
   routeTree: rootRoute.addChildren([
-    boardRoute,
-    listingRoute,
-    compareRoute,
-    mapRoute,
-    settingsRoute,
-    addRoute,
-    connectRoute,
-    shareRoute,
+    appRoute.addChildren([
+      boardRoute,
+      listingRoute,
+      compareRoute,
+      mapRoute,
+      settingsRoute,
+      addRoute,
+      connectRoute,
+      shareRoute,
+    ]),
+    sharedRoute,
   ]),
   // The window and each board lane (by `data-scroll-restoration-id`) keep their scroll. The
   // board is keyed by its URL rather than the history entry, so the car page's Board link,

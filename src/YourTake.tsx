@@ -92,6 +92,43 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
   );
 }
 
+// The take for someone else to read (a shared link): notes, pros and cons as text, and
+// nothing at all when the owner has written none.
+export function TakeReadout({ notes, pros, cons }: Omit<Props, "listingId">) {
+  if (!notes.trim() && pros.length === 0 && cons.length === 0) return null;
+  const list = (label: string, icon: React.ReactNode, items: string[]) =>
+    items.length > 0 && (
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{label}</p>
+        <ul aria-label={label} className="space-y-1">
+          {items.map((item, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm">
+              <span className="mt-1 shrink-0 text-muted-foreground">{icon}</span>
+              <span className="min-w-0 break-words">{item}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <section aria-labelledby="owner-take" className="space-y-4">
+      <div>
+        <h2 id="owner-take" className="font-semibold">
+          Owner's take
+        </h2>
+        <Separator className="mt-3" />
+      </div>
+      {notes.trim() && <p className="max-w-[70ch] text-sm leading-relaxed break-words whitespace-pre-line">{notes}</p>}
+      {(pros.length > 0 || cons.length > 0) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {list("Pros", <Plus className="size-3.5" aria-hidden />, pros)}
+          {list("Cons", <Minus className="size-3.5" aria-hidden />, cons)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ItemList({
   label,
   icon,

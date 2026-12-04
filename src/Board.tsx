@@ -39,7 +39,7 @@ export function Board() {
   const board = useQuery(api.board.get);
   // Shared cars sit above the tiers; drawing the tiers first would push them down when these land.
   const pending = useQuery(api.captures.pending);
-  const search = useSearch({ from: "/" });
+  const search = useSearch({ from: "/app/" });
   const { model, check, removed } = search;
   useEffect(() => {
     lastSearch = search;

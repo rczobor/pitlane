@@ -20,7 +20,8 @@ export default function SellerMap({
   location,
 }: {
   token: string;
-  listingId: string;
+  /** Links the map to this car's place on the map page; without it (a shared link) it links nowhere. */
+  listingId?: string;
   geo: Point;
   home: Point | null;
   tier: Tier;
@@ -85,12 +86,14 @@ export default function SellerMap({
       )}
       {/* Beside the map, not around it: Mapbox's attribution button must not sit inside a
           link. Its controls stack above this. */}
-      <Link
-        to="/map"
-        search={{ car: listingId }}
-        className="absolute inset-0 z-[1] rounded-lg outline-offset-2"
-        aria-label={`Open the map${location ? ` at ${location}` : ""}`}
-      />
+      {listingId && (
+        <Link
+          to="/map"
+          search={{ car: listingId }}
+          className="absolute inset-0 z-[1] rounded-lg outline-offset-2"
+          aria-label={`Open the map${location ? ` at ${location}` : ""}`}
+        />
+      )}
     </div>
   );
 }

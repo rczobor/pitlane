@@ -100,6 +100,13 @@ Its service worker only precaches the scripts and styles for a quick start; the 
 itself always comes live from Convex. A reload always loads the newest version, and an
 app left open offers a reload when a new one ships.
 
+**A car can be shared read-only by link** with someone who has no account. The car
+page's Share section makes the link (`/s/…`, with a random 128-bit code); whoever holds it
+sees that car's page as the owner does, notes, pros and cons included, but cannot change
+anything. The owner's home stays private: the page shows the distance, not the place. Stopping
+sharing deletes the link, and so does deleting the car from the board; sharing again makes a
+new one.
+
 **Stack:** TypeScript, pnpm, Convex as the whole backend (data, the MCP server via
 HTTP actions, scheduled jobs, file storage). The web app is Vite, React,
 TanStack Router and shadcn/ui (Base UI). People sign in with Clerk, and so does

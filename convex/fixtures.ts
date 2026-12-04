@@ -378,7 +378,7 @@ export const reset = internalMutation({
   args: {},
   handler: async (ctx) => {
     await fixturesOnly(ctx, { wipe: true });
-    for (const table of ["captureRequests", "boardItems", "snapshots", "listings", "boards", "users"] as const) {
+    for (const table of ["captureRequests", "shareLinks", "boardItems", "snapshots", "listings", "boards", "users"] as const) {
       for (const doc of await ctx.db.query(table).collect()) await ctx.db.delete(table, doc._id);
     }
     for (const doc of await ctx.db.query("photos").collect()) {

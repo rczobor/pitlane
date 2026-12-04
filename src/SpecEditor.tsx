@@ -18,7 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
 import { InkMark, specVerdict } from "./KeySpecLedger";
-import type { BoardData, KeySpecDef, ResolvedSpec } from "./format";
+import type { BoardSpecs, KeySpecDef, ResolvedSpec } from "./format";
 
 export const preferenceLabel = (kind: ResolvedSpec["kind"], value: string) =>
   kind === "check" ? (value === "yes" ? "Yes" : "No") : value;
@@ -29,14 +29,16 @@ type Props = {
   listingId: Id<"listings">;
   modelId: string | null;
   keySpecs: ResolvedSpec[];
-  board: BoardData;
+  board: BoardSpecs;
+  /** For a shared link: each spec's value alone, with no way to change it. */
+  readOnly?: boolean;
 };
 
 // The car's key specs as a build sheet: one row per spec in the board's priority order, with
 // every value showing as a chip, so setting a value, or confirming the listing's (its dashed
 // chip), is one tap. Each row says where its value came from; a preference the value misses
 // sits under the chips.
-export function SpecSheet({ listingId, modelId, keySpecs, board }: Props) {
+export function SpecSheet({ listingId, modelId, keySpecs, board, readOnly = false }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   if (keySpecs.length === 0) return null;
   return (
@@ -49,6 +51,7 @@ export function SpecSheet({ listingId, modelId, keySpecs, board }: Props) {
           def={board.keySpecs.find((s) => s.id === spec.id)}
           index={index}
           modelId={modelId}
+          readOnly={readOnly}
           onSave={(value) => void setValue({ listingId, specId: spec.id, value })}
         />
       ))}
@@ -61,12 +64,14 @@ function SheetRow({
   def,
   index,
   modelId,
+  readOnly,
   onSave,
 }: {
   spec: ResolvedSpec;
   def: KeySpecDef | undefined;
   index: number;
   modelId: string | null;
+  readOnly: boolean;
   onSave: (value: string | null) => void;
 }) {
   const nameId = useId();
@@ -78,7 +83,8 @@ function SheetRow({
   // names the value: a bare "Preferred" under the first chip read as that chip.
   const preference =
     preferred.length > 0 && !(spec.value !== null && preferred.includes(spec.value))
-      ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
+      ? // A shared link's visitor is not "you".
+        `${readOnly ? "Owner wants" : "You prefer"} ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
       : undefined;
   const choices = def?.choices ?? [];
   const options =
@@ -93,7 +99,7 @@ function SheetRow({
           label: c,
         }));
   // Colours and seat types vary by car, so a choice spec takes new values here.
-  const plus = spec.kind === "choice" && !adding && (
+  const plus = spec.kind === "choice" && !adding && !readOnly && (
     <Button
       ref={plusRef}
       type="button"
@@ -147,8 +153,8 @@ function SheetRow({
         </p>
         {/* Reset sits with "Yours", the state it undoes, at a fixed height so it never moves the row. */}
         <p className="col-start-3 row-start-1 flex h-6 items-center justify-end gap-1 text-xs whitespace-nowrap text-muted-foreground sm:mt-1 sm:justify-start">
-          {spec.source ? sourceWord[spec.source] : "Unknown"}
-          {spec.source === "you" && (
+          {spec.source === "you" && readOnly ? "Confirmed" : spec.source ? sourceWord[spec.source] : "Unknown"}
+          {spec.source === "you" && !readOnly && (
             <Button
               type="button"
               variant="ghost"
@@ -167,31 +173,49 @@ function SheetRow({
       </div>
       <div className="col-span-3 row-start-2 min-w-0 sm:col-span-1 sm:col-start-3 sm:row-start-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <ToggleGroup
-            aria-labelledby={nameId}
-            variant="outline"
-            value={spec.value ? [spec.value] : []}
-            onValueChange={(value) => {
-              const next = value[0];
-              // Tapping the dashed listing value confirms it; re-tapping your own value does
-              // nothing: clearing is the explicit Reset, so a stray tap loses nothing.
-              if (next) onSave(next);
-              else if (spec.source === "listing") onSave(spec.value);
-            }}
-            // The chips flow in the row's own wrap rather than a box of their own.
-            className="contents"
-          >
-            {(plus ? options.slice(0, -1) : options).map(renderChip)}
-            {/* The last chip and "+" wrap as a pair, so "+" never sits alone on a line. "+" keeps
-                its slot as values are added, so it keeps focus. The field it opens goes after the
-                group: in it, arrow keys would move between chips. */}
-            {plus && (
-              <span className="flex max-w-full items-center gap-1.5">
-                {last && renderChip(last)}
-                {plus}
+          {readOnly ? (
+            // Just the value, styled as its chip would be: solid when confirmed, dashed from the
+            // listing. A shared page has no choice lists to show.
+            spec.value !== null && (
+              <span
+                className={cn(
+                  "inline-flex min-h-8 max-w-full items-center rounded-lg border px-2.5 py-1 text-sm font-medium wrap-anywhere",
+                  spec.source === "listing"
+                    ? "border-dashed border-foreground/60 font-semibold"
+                    : "border-foreground bg-foreground text-background",
+                )}
+              >
+                {preferenceLabel(spec.kind, spec.value)}
+                {spec.source === "listing" && <span className="sr-only">(from the listing, not confirmed)</span>}
               </span>
-            )}
-          </ToggleGroup>
+            )
+          ) : (
+            <ToggleGroup
+              aria-labelledby={nameId}
+              variant="outline"
+              value={spec.value ? [spec.value] : []}
+              onValueChange={(value) => {
+                const next = value[0];
+                // Tapping the dashed listing value confirms it; re-tapping your own value does
+                // nothing: clearing is the explicit Reset, so a stray tap loses nothing.
+                if (next) onSave(next);
+                else if (spec.source === "listing") onSave(spec.value);
+              }}
+              // The chips flow in the row's own wrap rather than a box of their own.
+              className="contents"
+            >
+              {(plus ? options.slice(0, -1) : options).map(renderChip)}
+              {/* The last chip and "+" wrap as a pair, so "+" never sits alone on a line. "+" keeps
+                  its slot as values are added, so it keeps focus. The field it opens goes after the
+                  group: in it, arrow keys would move between chips. */}
+              {plus && (
+                <span className="flex max-w-full items-center gap-1.5">
+                  {last && renderChip(last)}
+                  {plus}
+                </span>
+              )}
+            </ToggleGroup>
+          )}
           {adding && (
             <NewValueForm
               onAdd={onSave}
@@ -220,14 +244,24 @@ export function ModelControl({
   listingId,
   modelId,
   board,
+  readOnly = false,
 }: {
   listingId: Id<"listings">;
   modelId: string | null;
-  board: BoardData;
+  board: BoardSpecs;
+  readOnly?: boolean;
 }) {
   const setModel = useMutation(api.board.setModel);
   if (board.models.length === 0) return null;
   const name = board.models.find((m) => m.id === modelId)?.name;
+  if (readOnly) {
+    return name ? (
+      <p className="flex items-center gap-2">
+        <span className="condensed text-xs font-bold tracking-wide text-muted-foreground uppercase">Model</span>
+        <span className="condensed text-base font-bold">{name}</span>
+      </p>
+    ) : null;
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="condensed text-xs font-bold tracking-wide text-muted-foreground uppercase">Model</span>
