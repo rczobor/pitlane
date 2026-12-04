@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
-import { InkMark, specVerdict } from "./KeySpecLedger";
+import { InkMark, specValueText, specVerdict } from "./KeySpecLedger";
 import type { BoardSpecs, KeySpecDef, ResolvedSpec } from "./format";
 
 export const preferenceLabel = (kind: ResolvedSpec["kind"], value: string) =>
@@ -185,7 +185,8 @@ function SheetRow({
                     : "border-foreground bg-foreground text-background",
                 )}
               >
-                {preferenceLabel(spec.kind, spec.value)}
+                {/* As the cards and the comparison show it. */}
+                {specValueText(spec)}
                 {spec.source === "listing" && <span className="sr-only">(from the listing, not confirmed)</span>}
               </span>
             )
