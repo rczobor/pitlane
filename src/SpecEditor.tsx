@@ -157,7 +157,7 @@ function SheetRow({
               );
             })}
           </ToggleGroup>
-          {spec.kind === "choice" && <OtherChoice onAdd={onSave} />}
+          {spec.kind === "choice" && <OtherChoice onAdd={onSave} compactFor={spec.name} />}
         </div>
       </div>
       {(preferred.length > 0 || avoidedFor(def, modelId).length > 0) && (
@@ -224,9 +224,26 @@ export function ModelControl({
 }
 
 // Colours and seat types vary by car, so new choices are added where they are needed.
-export function OtherChoice({ onAdd }: { onAdd: (value: string) => void }) {
+// `compactFor` (the spec's name) shows the button as a bare "+" that fits at the end of a row
+// of chips instead of taking a line of its own; its name says which spec it adds to.
+export function OtherChoice({ onAdd, compactFor }: { onAdd: (value: string) => void; compactFor?: string }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
+  if (!open && compactFor) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-10 text-muted-foreground sm:size-8"
+        aria-label={`New ${compactFor} value`}
+        title="Other value"
+        onClick={() => setOpen(true)}
+      >
+        <Plus aria-hidden />
+      </Button>
+    );
+  }
   if (!open) {
     return (
       <Button type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
