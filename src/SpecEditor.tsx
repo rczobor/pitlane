@@ -136,7 +136,9 @@ function SheetRow({
               if (next) onSave(next);
               else if (spec.source === "listing") onSave(spec.value);
             }}
-            className="flex-wrap"
+            // The chips flow in the row's own wrap, so "+" can join the last line of chips
+            // instead of following the whole group onto a line of its own.
+            className="contents"
           >
             {options.map((o) => {
               const listing = spec.source === "listing" && spec.value === o.value;
