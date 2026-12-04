@@ -69,6 +69,7 @@ function SheetRow({
   onSave: (value: string | null) => void;
 }) {
   const nameId = useId();
+  const [adding, setAdding] = useState(false);
   const { breaker } = specVerdict(spec, def, modelId);
   const preferred = preferredFor(def, modelId);
   // Always names the value: a bare "Preferred" under the first chip read as that chip.
@@ -86,6 +87,20 @@ function SheetRow({
           value: c,
           label: c,
         }));
+  // Colours and seat types vary by car, so a choice spec takes new values here.
+  const plus = spec.kind === "choice" && !adding && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-10 text-muted-foreground sm:size-8"
+      aria-label={`New ${spec.name} value`}
+      title="Other value"
+      onClick={() => setAdding(true)}
+    >
+      <Plus aria-hidden />
+    </Button>
+  );
   return (
     // Phones: number, name and source on one line, the chips under it, then the preference.
     // Wider: the number and name (source under it) in fixed columns, so the chips of every row
@@ -136,13 +151,12 @@ function SheetRow({
               if (next) onSave(next);
               else if (spec.source === "listing") onSave(spec.value);
             }}
-            // The chips flow in the row's own wrap, so "+" can join the last line of chips
-            // instead of following the whole group onto a line of its own.
+            // The chips flow in the row's own wrap rather than a box of their own.
             className="contents"
           >
-            {options.map((o) => {
+            {options.map((o, i) => {
               const listing = spec.source === "listing" && spec.value === o.value;
-              return (
+              const chip = (
                 <ToggleGroupItem
                   key={o.value}
                   value={o.value}
@@ -157,9 +171,20 @@ function SheetRow({
                   {listing && <span className="sr-only">(from the listing, tap to confirm)</span>}
                 </ToggleGroupItem>
               );
+              // The last chip and "+" wrap as a pair, so "+" never sits alone on a line. The
+              // field it opens goes after the group: in it, arrow keys would move between chips.
+              return plus && i === options.length - 1 ? (
+                <span key={o.value} className="flex items-center gap-1.5">
+                  {chip}
+                  {plus}
+                </span>
+              ) : (
+                chip
+              );
             })}
           </ToggleGroup>
-          {spec.kind === "choice" && <OtherChoice onAdd={onSave} compactFor={spec.name} />}
+          {options.length === 0 && plus}
+          {adding && <NewValueForm onAdd={onSave} onClose={() => setAdding(false)} />}
         </div>
       </div>
       {(preferred.length > 0 || avoidedFor(def, modelId).length > 0) && (
@@ -226,42 +251,26 @@ export function ModelControl({
 }
 
 // Colours and seat types vary by car, so new choices are added where they are needed.
-// `compactFor` (the spec's name) shows the button as a bare "+" that fits at the end of a row
-// of chips instead of taking a line of its own; its name says which spec it adds to.
-export function OtherChoice({ onAdd, compactFor }: { onAdd: (value: string) => void; compactFor?: string }) {
+export function OtherChoice({ onAdd }: { onAdd: (value: string) => void }) {
   const [open, setOpen] = useState(false);
+  if (open) return <NewValueForm onAdd={onAdd} onClose={() => setOpen(false)} />;
+  return (
+    <Button type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
+      <Plus data-icon="inline-start" aria-hidden />
+      Other
+    </Button>
+  );
+}
+
+function NewValueForm({ onAdd, onClose }: { onAdd: (value: string) => void; onClose: () => void }) {
   const [value, setValue] = useState("");
-  if (!open && compactFor) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-10 text-muted-foreground sm:size-8"
-        aria-label={`New ${compactFor} value`}
-        title="Other value"
-        onClick={() => setOpen(true)}
-      >
-        <Plus aria-hidden />
-      </Button>
-    );
-  }
-  if (!open) {
-    return (
-      <Button type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
-        <Plus data-icon="inline-start" aria-hidden />
-        Other
-      </Button>
-    );
-  }
   return (
     <form
       className="flex items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         if (value.trim()) onAdd(value.trim());
-        setValue("");
-        setOpen(false);
+        onClose();
       }}
     >
       <Input
@@ -273,7 +282,7 @@ export function OtherChoice({ onAdd, compactFor }: { onAdd: (value: string) => v
           if (event.key !== "Escape") return;
           // Closes only the field, not the full-screen viewer it can sit in.
           event.stopPropagation();
-          setOpen(false);
+          onClose();
         }}
         placeholder="New value"
         maxLength={60}
