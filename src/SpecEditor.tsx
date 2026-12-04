@@ -40,7 +40,8 @@ export function SpecSheet({ listingId, modelId, keySpecs, board }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   if (keySpecs.length === 0) return null;
   return (
-    <div className="overflow-hidden rounded-md bg-card">
+    // On the page's ground with hairlines between rows, like the other car-page sections.
+    <div>
       {keySpecs.map((spec, index) => (
         <SheetRow
           key={spec.id}
@@ -106,7 +107,7 @@ function SheetRow({
     // Wider: the number and name (source under it) in fixed columns, so the chips of every row
     // start at one edge and the sheet reads down like a build sheet.
     <div
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-2 p-3 shadow-[0_-1px_0_var(--border)] first:shadow-none sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)] sm:items-start sm:gap-x-3 sm:gap-y-1.5"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-2 py-3 shadow-[0_-1px_0_var(--border)] first:pt-0 first:shadow-none last:pb-0 sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)] sm:items-start sm:gap-x-3 sm:gap-y-1.5"
     >
       <span className="condensed row-start-1 text-[0.9375rem] leading-none font-extrabold sm:row-span-2 sm:leading-8">
         {index + 1}
