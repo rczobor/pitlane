@@ -263,23 +263,24 @@ export function ListingCard({
   } else if (variant === "index") {
     card = (
       // An index row's key specs are one line of named cells, in the ledger's states: they are
-      // why the car was rejected. Wide screens lay them along the row's middle; narrower ones
-      // under its stats, in the room the thumbnail leaves.
-      <div className="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 py-2 lg:grid-cols-[6.5rem_13rem_minmax(0,1fr)_auto_7rem] lg:gap-x-5">
-        <Photo listing={listing} small className="row-span-3 aspect-[4/3] w-24 rounded-xs lg:row-span-1 lg:w-26" />
+      // why the car was rejected. Wide screens lay them along the row's middle, at no less than
+      // their cells' minimum (the stats wrap first); narrower ones under its stats, in the room
+      // the thumbnail leaves. One line needs about 1220px for six specs, hence xl, not lg.
+      <div className="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 py-2 xl:grid-cols-[6.5rem_13rem_minmax(min-content,1fr)_auto_7rem] xl:gap-x-5">
+        <Photo listing={listing} small className="row-span-3 aspect-[4/3] w-24 rounded-xs xl:row-span-1 xl:w-26" />
         <div className="min-w-0">
           {lotLine}
-          <h3 className="sr-only text-[0.8125rem] leading-snug wrap-anywhere lg:not-sr-only lg:mt-0.5 lg:line-clamp-2">{listing.title}</h3>
+          <h3 className="sr-only text-[0.8125rem] leading-snug wrap-anywhere xl:not-sr-only xl:mt-0.5 xl:line-clamp-2">{listing.title}</h3>
         </div>
-        <div className="col-span-2 col-start-2 row-start-3 lg:col-span-1 lg:col-start-auto lg:row-start-auto">
+        <div className="col-span-2 col-start-2 row-start-3 xl:col-span-1 xl:col-start-auto xl:row-start-auto">
           {caption}
           <SpecRow specs={listing.keySpecs} defs={specDefs} modelId={listing.modelId} />
         </div>
-        <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-span-1 lg:col-start-auto">
+        <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 xl:col-span-1 xl:col-start-auto">
           <Stats specs={specs} outside={outside} className="text-sm" />
           {badges}
         </div>
-        <p className="col-start-3 row-start-1 text-right lg:col-start-auto lg:row-start-auto">
+        <p className="col-start-3 row-start-1 text-right xl:col-start-auto xl:row-start-auto">
           {listing.status === "removed" && <span className="mr-1.5 text-xs text-muted-foreground">Last price</span>}
           <span className="condensed text-[1.3125rem] leading-none font-extrabold tabular-nums lg:text-2xl">
             {formatPrice(listing.price)}

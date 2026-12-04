@@ -1,6 +1,7 @@
 import { useMutation } from "convex/react";
-import { Check, ChevronDown, Plus, RotateCcw, X } from "lucide-react";
-import { type CSSProperties, useId, useState } from "react";
+import { ChevronDown, Plus, RotateCcw } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,8 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
-import { InkMark, specTone, specValueText, specVerdict } from "./KeySpecLedger";
-import type { BoardData, ResolvedSpec } from "./format";
+import { InkMark, specVerdict } from "./KeySpecLedger";
+import type { BoardData, KeySpecDef, ResolvedSpec } from "./format";
 
 export const preferenceLabel = (kind: ResolvedSpec["kind"], value: string) =>
   kind === "check" ? (value === "yes" ? "Yes" : "No") : value;
@@ -31,225 +32,184 @@ type Props = {
   board: BoardData;
 };
 
-// The car's key specs as a timing screen's sector readout: one numbered box per spec in
-// the board's priority order, each with its value in the board's ledger state, where the
-// value came from, and its actions (Confirm a listing value; Change any value). Change opens
-// that box's value chips below the readout, one box at a time, so the chips for six specs
-// never stack into a wall; none are open until asked, so a value never has two sets of controls.
-export function SpecReadout({ listingId, modelId, keySpecs, board }: Props) {
+// The car's key specs as a build sheet: one row per spec in the board's priority order, with
+// every value showing as a chip, so setting a value, or confirming the listing's (its dashed
+// chip), is one tap. Each row says where its value came from; a preference the value misses
+// sits under the chips.
+export function SpecSheet({ listingId, modelId, keySpecs, board }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
-  const save = (specId: string, value: string | null) => void setValue({ listingId, specId, value });
-  const [openId, setOpenId] = useState<string | null>(null);
-  // Specs confirmed on this visit keep a mark where their Confirm button was. Without it the
-  // sector shrinks as the button goes, and on phones the next row's Confirm jumps up under
-  // the thumb working through them.
-  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
-  const editorId = useId();
   if (keySpecs.length === 0) return null;
-  const open = keySpecs.find((s) => s.id === openId);
-  // Six sectors fit one row on wide screens; more wrap into even rows.
-  const columns = keySpecs.length <= 6 ? keySpecs.length : Math.ceil(keySpecs.length / 2);
-
   return (
+    // On the page's ground with hairlines between rows, like the other car-page sections.
     <div>
-      <div
-        style={{ "--sectors": columns } as CSSProperties}
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-card sm:grid-cols-3 xl:grid-cols-[repeat(var(--sectors),minmax(0,1fr))]"
-      >
-        {keySpecs.map((spec, index) => {
-          const def = board.keySpecs.find((s) => s.id === spec.id);
-          const { hit, breaker } = specVerdict(spec, def, modelId);
-          const preferred = preferredFor(def, modelId);
-          const isOpen = spec.id === openId;
-          // "Preferred" only for a confirmed match; otherwise what the user prefers, if anything.
-          const preference = hit
-            ? "Preferred"
-            : preferred.length > 0
-              ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
-              : undefined;
-          return (
-            <div
-              key={spec.id}
-              role="group"
-              aria-label={spec.name}
-              className={cn(
-                // Hairlines between sectors drawn as shadows into the 1px gaps; the rounded
-                // box clips them at its edges, so a short last row leaves no stray lines.
-                "flex min-w-0 flex-col gap-1 px-2.5 py-2 shadow-[-1px_0_0_var(--border),0_-1px_0_var(--border)]",
-                isOpen && "bg-selected shadow-[inset_0_3px_0_var(--foreground),-1px_0_0_var(--border),0_-1px_0_var(--border)]",
-              )}
-            >
-              <p className="condensed flex items-baseline gap-1.5 text-xs leading-tight font-bold tracking-wide break-words text-muted-foreground uppercase">
-                <span className="text-sm font-extrabold text-foreground">{index + 1}</span>
-                {spec.name}
-              </p>
-              <p
-                className={cn(
-                  "flex max-w-full items-center gap-1 self-start px-1.5 py-1 text-[0.9375rem] leading-tight font-semibold break-words",
-                  specTone(spec, { hit }),
-                  spec.value === null && "font-medium text-muted-foreground",
-                )}
-              >
-                {spec.kind === "check" && spec.value === "no" && <X className="size-3.5 shrink-0" aria-hidden />}
-                {specValueText(spec)}
-                {spec.value === null && <span className="sr-only">unknown</span>}
-                {spec.source === "listing" && <span className="sr-only">(from the listing, not confirmed)</span>}
-              </p>
-              {spec.source === "listing" && (
-                // Outline: the inverted fill only ever marks a selected value.
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 self-start sm:h-7"
-                  aria-label={`Confirm ${spec.name}: ${specValueText(spec)}`}
-                  onClick={() => {
-                    setConfirmed((ids) => new Set(ids).add(spec.id));
-                    save(spec.id, spec.value);
-                  }}
-                >
-                  <Check data-icon="inline-start" aria-hidden />
-                  Confirm
-                </Button>
-              )}
-              {spec.source === "you" && confirmed.has(spec.id) ? (
-                // The button's height and padding, so the sector keeps its size. A confirmed
-                // deal-breaker shows its mark here, in place of the word, rather than on a new line.
-                <p className="flex h-9 items-center gap-1 self-start px-2.5 text-[0.8rem] font-medium text-muted-foreground sm:h-7">
-                  {breaker ? (
-                    <InkMark mark="breaker" />
-                  ) : (
-                    <>
-                      <Check className="size-3.5" aria-hidden />
-                      Confirmed
-                    </>
-                  )}
-                </p>
-              ) : (
-                breaker && <InkMark mark="breaker" className="self-start" />
-              )}
-              {/* A fixed two-line foot pinned to the sector's bottom, so every Change in a row
-                  sits at one height: the source with Change, then the preference. Neither
-                  line wraps; a sector too narrow for "From listing" says "Listing". */}
-              <div className="@container mt-auto pt-1 text-xs leading-snug whitespace-nowrap text-muted-foreground">
-                <p className="flex items-center justify-between gap-1">
-                  {spec.source === "listing" ? (
-                    <span>
-                      <span className="@[7.75rem]:hidden">Listing</span>
-                      <span className="hidden @[7.75rem]:inline">From listing</span>
-                    </span>
-                  ) : (
-                    <span>{spec.source === "you" ? "Yours" : "Unknown"}</span>
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    // Compact on the line, with a touch target that reaches past it.
-                    className="relative -my-1 -mr-1.5 h-6 px-1.5 after:absolute after:-inset-x-1 after:-inset-y-2"
-                    aria-label={`Change ${spec.name}`}
-                    aria-expanded={isOpen}
-                    aria-controls={isOpen ? editorId : undefined}
-                    onClick={() => setOpenId(isOpen ? null : spec.id)}
-                  >
-                    Change
-                  </Button>
-                </p>
-                <p className="min-h-lh truncate" title={preference}>
-                  {preference}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {open && (
-        <SpecChips
-          // A fresh editor per spec, so an "Other" draft never saves against the next spec opened.
-          key={open.id}
-          id={editorId}
-          spec={open}
-          choices={board.keySpecs.find((s) => s.id === open.id)?.choices ?? []}
-          onSave={(value) => save(open.id, value)}
+      {keySpecs.map((spec, index) => (
+        <SheetRow
+          key={spec.id}
+          spec={spec}
+          def={board.keySpecs.find((s) => s.id === spec.id)}
+          index={index}
+          modelId={modelId}
+          onSave={(value) => void setValue({ listingId, specId: spec.id, value })}
         />
-      )}
+      ))}
     </div>
   );
 }
 
-// The open sector's values as chips. A listing value is dashed until confirmed; actions
-// (Reset, Other) sit apart from the chips so they never read as another value.
-function SpecChips({
-  id,
+function SheetRow({
   spec,
-  choices,
+  def,
+  index,
+  modelId,
   onSave,
 }: {
-  id: string;
   spec: ResolvedSpec;
-  choices: string[];
+  def: KeySpecDef | undefined;
+  index: number;
+  modelId: string | null;
   onSave: (value: string | null) => void;
 }) {
+  const nameId = useId();
+  const [adding, setAdding] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
+  const { breaker } = specVerdict(spec, def, modelId);
+  const preferred = preferredFor(def, modelId);
+  // Only while the value misses it: on a met row it would repeat the chip above it. It always
+  // names the value: a bare "Preferred" under the first chip read as that chip.
+  const preference =
+    preferred.length > 0 && !(spec.value !== null && preferred.includes(spec.value))
+      ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
+      : undefined;
+  const choices = def?.choices ?? [];
   const options =
     spec.kind === "check"
       ? [
           { value: "yes", label: "Yes" },
           { value: "no", label: "No" },
         ]
-      : choices.map((c) => ({ value: c, label: c }));
-  return (
-    <div id={id} className="mt-3 pt-2">
-      <p className="mb-2 flex items-baseline gap-2.5">
-        <span className="font-semibold">{spec.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {spec.source ? sourceWord[spec.source] : "Unknown"}
-        </span>
-      </p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <ToggleGroup
-          aria-label={spec.name}
-          variant="outline"
-          value={spec.value ? [spec.value] : []}
-          onValueChange={(value) => {
-            const next = value[0];
-            // Re-clicking the selected value confirms a listing value and otherwise does
-            // nothing: clearing is the explicit Reset button, so a stray tap loses nothing.
-            if (next) onSave(next);
-            else if (spec.source === "listing") onSave(spec.value);
-          }}
-          className="flex-wrap"
-        >
-          {options.map((o) => (
-            <ToggleGroupItem
-              key={o.value}
-              value={o.value}
-              className={cn(
-                "h-10 sm:h-8",
-                spec.source === "listing" &&
-                  "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-secondary/60 data-pressed:font-semibold data-pressed:text-foreground",
-              )}
-            >
-              {o.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        {(spec.source === "you" || spec.kind === "choice") && <span aria-hidden className="mx-1 h-6 w-px bg-border" />}
-        {spec.source === "you" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-10 text-muted-foreground sm:h-8"
-            aria-label={`Reset ${spec.name} to unknown`}
-            onClick={() => onSave(null)}
-          >
-            {/* No × here: on cards × means "No", so resetting must not look like it. */}
-            <RotateCcw data-icon="inline-start" aria-hidden />
-            Reset
-          </Button>
+      : // A value whose choice was since removed in settings still shows, selected.
+        [...choices, ...(spec.value && !choices.includes(spec.value) ? [spec.value] : [])].map((c) => ({
+          value: c,
+          label: c,
+        }));
+  // Colours and seat types vary by car, so a choice spec takes new values here.
+  const plus = spec.kind === "choice" && !adding && (
+    <Button
+      ref={plusRef}
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-10 shrink-0 text-muted-foreground sm:size-8"
+      aria-label={`New ${spec.name} value`}
+      title="Other value"
+      onClick={() => setAdding(true)}
+    >
+      <Plus aria-hidden />
+    </Button>
+  );
+  const last = plus ? options.at(-1) : undefined;
+  const renderChip = (o: (typeof options)[number]) => {
+    const listing = spec.source === "listing" && spec.value === o.value;
+    return (
+      <ToggleGroupItem
+        key={o.value}
+        value={o.value}
+        className={cn(
+          // A long value (up to 60 characters) wraps inside its chip, never past the row.
+          "h-auto min-h-10 max-w-full shrink py-1 whitespace-normal wrap-anywhere sm:min-h-8",
+          // Dashed and unfilled, as on the cards: a fill means confirmed.
+          listing &&
+            "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-transparent data-pressed:font-semibold data-pressed:text-foreground",
         )}
-        {spec.kind === "choice" && <OtherChoice onAdd={onSave} />}
+      >
+        {o.label}
+        {listing && <span className="sr-only">(from the listing, tap to confirm)</span>}
+      </ToggleGroupItem>
+    );
+  };
+  return (
+    // Phones: number, name and source on one line, the chips under it, then the preference.
+    // Wider: the number and name (source under it) in fixed columns, so the chips of every row
+    // start at one edge and the sheet reads down like a build sheet.
+    <div
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-2 py-3 shadow-[0_-1px_0_var(--border)] first:pt-0 first:shadow-none last:pb-0 sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)] sm:items-start sm:gap-x-3 sm:gap-y-1.5"
+    >
+      {/* The rank is quieter than the name: the eye scans down by spec. */}
+      <span className="condensed row-start-1 text-[0.9375rem] leading-none font-extrabold text-muted-foreground sm:row-span-2 sm:leading-8">
+        {index + 1}
+      </span>
+      <div className="contents sm:col-start-2 sm:row-span-2 sm:block sm:pt-1.5">
+        <p
+          id={nameId}
+          className="condensed col-start-2 row-start-1 text-[0.8125rem] leading-tight font-bold tracking-wide break-words uppercase"
+        >
+          {spec.name}
+        </p>
+        {/* Reset sits with "Yours", the state it undoes, at a fixed height so it never moves the row. */}
+        <p className="col-start-3 row-start-1 flex h-6 items-center justify-end gap-1 text-xs whitespace-nowrap text-muted-foreground sm:mt-1 sm:justify-start">
+          {spec.source ? sourceWord[spec.source] : "Unknown"}
+          {spec.source === "you" && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              // Compact on the line, with a touch target that reaches past it.
+              className="relative -my-1 h-6 gap-1 px-1.5 text-xs text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-2"
+              aria-label={`Reset ${spec.name}`}
+              onClick={() => onSave(null)}
+            >
+              {/* No × here: on cards × means "No", so resetting must not look like it. */}
+              <RotateCcw data-icon="inline-start" aria-hidden />
+              Reset
+            </Button>
+          )}
+        </p>
       </div>
+      <div className="col-span-3 row-start-2 min-w-0 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ToggleGroup
+            aria-labelledby={nameId}
+            variant="outline"
+            value={spec.value ? [spec.value] : []}
+            onValueChange={(value) => {
+              const next = value[0];
+              // Tapping the dashed listing value confirms it; re-tapping your own value does
+              // nothing: clearing is the explicit Reset, so a stray tap loses nothing.
+              if (next) onSave(next);
+              else if (spec.source === "listing") onSave(spec.value);
+            }}
+            // The chips flow in the row's own wrap rather than a box of their own.
+            className="contents"
+          >
+            {(plus ? options.slice(0, -1) : options).map(renderChip)}
+            {/* The last chip and "+" wrap as a pair, so "+" never sits alone on a line. "+" keeps
+                its slot as values are added, so it keeps focus. The field it opens goes after the
+                group: in it, arrow keys would move between chips. */}
+            {plus && (
+              <span className="flex max-w-full items-center gap-1.5">
+                {last && renderChip(last)}
+                {plus}
+              </span>
+            )}
+          </ToggleGroup>
+          {adding && (
+            <NewValueForm
+              onAdd={onSave}
+              onClose={() => {
+                // Back on "+" once it is there again, so keyboard focus is not lost to the page.
+                flushSync(() => setAdding(false));
+                plusRef.current?.focus();
+              }}
+            />
+          )}
+        </div>
+      </div>
+      {(breaker || preference) && (
+        <p className="col-span-3 row-start-3 -mt-0.5 flex min-h-5 items-center gap-2 text-xs text-muted-foreground sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:mt-0">
+          {breaker && <InkMark mark="breaker" />}
+          {preference}
+        </p>
+      )}
     </div>
   );
 }
@@ -309,23 +269,31 @@ export function ModelControl({
 // Colours and seat types vary by car, so new choices are added where they are needed.
 export function OtherChoice({ onAdd }: { onAdd: (value: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
-  if (!open) {
-    return (
-      <Button type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
-        <Plus data-icon="inline-start" aria-hidden />
-        Other
-      </Button>
-    );
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  if (open) {
+    const close = () => {
+      flushSync(() => setOpen(false));
+      buttonRef.current?.focus();
+    };
+    return <NewValueForm onAdd={onAdd} onClose={close} />;
   }
+  return (
+    <Button ref={buttonRef} type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
+      <Plus data-icon="inline-start" aria-hidden />
+      Other
+    </Button>
+  );
+}
+
+function NewValueForm({ onAdd, onClose }: { onAdd: (value: string) => void; onClose: () => void }) {
+  const [value, setValue] = useState("");
   return (
     <form
       className="flex items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         if (value.trim()) onAdd(value.trim());
-        setValue("");
-        setOpen(false);
+        onClose();
       }}
     >
       <Input
@@ -337,7 +305,7 @@ export function OtherChoice({ onAdd }: { onAdd: (value: string) => void }) {
           if (event.key !== "Escape") return;
           // Closes only the field, not the full-screen viewer it can sit in.
           event.stopPropagation();
-          setOpen(false);
+          onClose();
         }}
         placeholder="New value"
         maxLength={60}
