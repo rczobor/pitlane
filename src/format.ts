@@ -5,6 +5,9 @@ import { distanceKm, type Point } from "../shared/geo";
 
 export type BoardData = NonNullable<FunctionReturnType<typeof api.board.get>>;
 export type BoardListing = BoardData["listings"][number];
+// The board's models and key-spec definitions: all a car's page needs of the board to show its
+// fit, and all a shared link reveals of it.
+export type BoardSpecs = Pick<BoardData, "models" | "keySpecs">;
 export type BoardModel = BoardData["models"][number];
 export type KeySpecDef = BoardData["keySpecs"][number];
 export type ResolvedSpec = BoardListing["keySpecs"][number];

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { type BoardData, formatDate, formatKm, formatPower, formatPrice, formatRegistration, type Tier, tiers } from "./format";
+import { type BoardData, type BoardSpecs, formatDate, formatKm, formatPower, formatPrice, formatRegistration, type Tier, tiers } from "./format";
 import { PriceChange } from "./PriceChange";
 import { ModelControl } from "./SpecEditor";
 import { useMoveListing } from "./Board";
@@ -20,8 +20,20 @@ const shortDate = (timestamp: number) =>
 
 // The "driver detail" of a timing screen: the car's title, its tier slab beside the model
 // and price, and the tier control with its place in the tier. The facts that decide a trip
-// (price change, VAT, distance) sit under the price.
-export function CarDriver({ car, board, distance }: { car: Car; board: BoardData | null | undefined; distance: string | null }) {
+// (price change, VAT, distance) sit under the price. Read-only (a shared link), it shows the
+// tier and model without their controls; without the board's cars it leaves out the place in
+// the tier.
+export function CarDriver({
+  car,
+  board,
+  distance,
+  readOnly = false,
+}: {
+  car: Car;
+  board: (BoardSpecs & { listings?: BoardData["listings"] }) | null | undefined;
+  distance: string | null;
+  readOnly?: boolean;
+}) {
   const move = useMoveListing();
   const removed = car.status === "removed";
   const { price } = car;
@@ -62,6 +74,11 @@ export function CarDriver({ car, board, distance }: { car: Car; board: BoardData
             {label}
           </span>
           {/* The car's place in its tier in lap-board type: the number large, "/8" quieter. */}
+          {/* Read-only there is no place to count; the foot names the slab, so a lone "S" beside
+              the model never reads as a trim. */}
+          {readOnly && place < 0 && (
+            <span className="mt-2 text-xs leading-none font-bold tracking-wide uppercase opacity-70">Tier</span>
+          )}
           {place >= 0 && (
             <span className="mt-2 leading-none font-bold whitespace-nowrap tabular-nums">
               <span aria-hidden>
@@ -75,7 +92,7 @@ export function CarDriver({ car, board, distance }: { car: Car; board: BoardData
           )}
         </div>
         <div className="min-w-0 space-y-1">
-          {board && <ModelControl listingId={car.listingId} modelId={car.modelId} board={board} />}
+          {board && <ModelControl listingId={car.listingId} modelId={car.modelId} board={board} readOnly={readOnly} />}
           {removed && <p className="text-sm text-muted-foreground">Last price</p>}
           <p className="condensed text-[2.75rem] leading-[0.95] font-bold tracking-tight tabular-nums sm:text-[3.625rem]">
             {formatPrice(price)}
@@ -93,14 +110,20 @@ export function CarDriver({ car, board, distance }: { car: Car; board: BoardData
             </p>
           )}
           {/* How far is a buy-or-skip fact, so it sits with the price (details in Location). */}
-          {distance && (
-            <p className="text-[0.8125rem]">
-              {car.seller.location} · <span className="font-semibold">{distance} away</span>
-            </p>
-          )}
+          {/* A shared link's visitor would take the distance as their own, so they get the place
+              alone; Location says whose home the distance is from. */}
+          {readOnly
+            ? car.seller.location && <p className="text-[0.8125rem]">{car.seller.location}</p>
+            : distance && (
+                <p className="text-[0.8125rem]">
+                  {car.seller.location} · <span className="font-semibold">{distance} away</span>
+                </p>
+              )}
         </div>
       </div>
 
+      {!readOnly && (
+        <>
       <ToggleGroup
         aria-label="Tier"
         variant="outline"
@@ -127,6 +150,8 @@ export function CarDriver({ car, board, distance }: { car: Car; board: BoardData
       </ToggleGroup>
       {place >= 0 && (
         <TierPosition tier={car.tier} place={place} count={lane.length} onStep={step} />
+      )}
+        </>
       )}
     </section>
   );

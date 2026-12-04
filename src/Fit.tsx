@@ -11,6 +11,8 @@ type Props = {
   specDefs: KeySpecDef[];
   keySpecs: ResolvedSpec[];
   modelId: string | null;
+  /** For a shared link: no pointer to the owner's settings. */
+  readOnly?: boolean;
 };
 
 const statusIcon = { met: CheckIcon, missed: X, unknown: CircleHelp };
@@ -18,12 +20,12 @@ const statusText = { met: "met", missed: "missed", unknown: "not known yet" };
 
 // Every check that decides the car's fit, with deal-breakers first: the "why" behind a
 // tier. The count of checks met heads the section.
-export function FitSection({ car, criteria, specDefs, keySpecs, modelId }: Props) {
+export function FitSection({ car, criteria, specDefs, keySpecs, modelId, readOnly = false }: Props) {
   const { checks, met, total, dealBreakers } = evaluate(car, criteria, specDefs, keySpecs, modelId);
   return (
     <section aria-labelledby="fit">
       <h2 id="fit" className="font-semibold">
-        How it fits
+        {readOnly ? "How it fits the owner's criteria" : "How it fits"}
         {total > 0 && (
           <span className="font-normal text-muted-foreground tabular-nums">
             {" "}
@@ -33,7 +35,9 @@ export function FitSection({ car, criteria, specDefs, keySpecs, modelId }: Props
       </h2>
       <Separator className="my-3" />
       {total === 0 && dealBreakers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Set a budget, years, mileage or preferred values in Specs.</p>
+        <p className="text-sm text-muted-foreground">
+          {readOnly ? "No criteria set for this car." : "Set a budget, years, mileage or preferred values in Specs."}
+        </p>
       ) : (
       <ul className="space-y-1 text-sm">
         {dealBreakers.map((d) => (

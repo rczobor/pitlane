@@ -7,7 +7,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatDateTime, formatDistance, formatDrivetrain } from "./format";
+import type { FunctionReturnType } from "convex/server";
+import { type BoardData, type BoardSpecs, formatDateTime, formatDistance, formatDrivetrain } from "./format";
 import { toCheck } from "../shared/fit";
 import { lastBoardSearch } from "./Board";
 import { CarDriver, CarNumbers } from "./CarDriver";
@@ -17,25 +18,21 @@ import { Gallery, galleryColumns, useTheatre } from "./Gallery";
 import { mapboxToken } from "./mapbox";
 import { PriceLaps } from "./PriceLaps";
 import { type CarExit, RemoveCarDialog } from "./RemoveCar";
+import { ShareCar } from "./ShareCar";
 import { SpecSheet } from "./SpecEditor";
-import { YourTake } from "./YourTake";
+import { TakeReadout, YourTake } from "./YourTake";
 
 const SellerMap = lazy(() => import("./SellerMap"));
+
+type Car = NonNullable<FunctionReturnType<typeof api.board.listing>>;
 
 export function ListingPage({ listingId }: { listingId: string }) {
   const listing = useQuery(api.board.listing, { listingId });
   // Model and key-spec definitions live on the board; this shares the board's subscription.
   const board = useQuery(api.board.get);
-  const putBack = useMutation(api.board.putBack);
-  const [putBackFailed, setPutBackFailed] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [theatre, toggleTheatre] = useTheatre();
+  const [theatre] = useTheatre();
   // Set while removing: the listing query turns null before the navigation to the board lands.
   const [leaving, setLeaving] = useState(false);
-  // The kind stays set while the dialog animates closed, so its text does not switch.
-  const [exitKind, setExitKind] = useState<CarExit>("remove");
-  const [exitOpen, setExitOpen] = useState(false);
-  const navigate = useNavigate();
 
   // The board holds the car's model, its place in the tier and the key-spec definitions, which
   // sit above the fold (the model picker, the key specs). Drawing the car before they arrive
@@ -50,6 +47,33 @@ export function ListingPage({ listingId }: { listingId: string }) {
       </main>
     );
   }
+  return (
+    <CarView listing={listing} board={board} distance={formatDistance(board?.home, listing.geo)} onLeaving={setLeaving} />
+  );
+}
+
+// The car's page. The owner's (`onLeaving` set) edits it; a shared link's is read-only: no
+// tier, model or key-spec controls, the notes as text, and no way off the board.
+export function CarView({
+  listing,
+  board,
+  distance,
+  onLeaving,
+}: {
+  listing: Car;
+  board: (BoardSpecs & Partial<Pick<BoardData, "home" | "canMarkRemoved" | "listings">>) | null;
+  distance: string | null;
+  onLeaving?: (leaving: boolean) => void;
+}) {
+  const readOnly = !onLeaving;
+  const putBack = useMutation(api.board.putBack);
+  const [putBackFailed, setPutBackFailed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [theatre, toggleTheatre] = useTheatre();
+  // The kind stays set while the dialog animates closed, so its text does not switch.
+  const [exitKind, setExitKind] = useState<CarExit>("remove");
+  const [exitOpen, setExitOpen] = useState(false);
+  const navigate = useNavigate();
 
   const { details, seller } = listing;
   const removed = listing.status === "removed";
@@ -65,9 +89,8 @@ export function ListingPage({ listingId }: { listingId: string }) {
 
   const unchecked = toCheck(listing.keySpecs);
   const model = board?.models.find((m) => m.id === listing.modelId);
-  const distance = formatDistance(board?.home, listing.geo);
 
-  if (checking && board) {
+  if (checking && board && !readOnly) {
     return (
       <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
         <BackLink />
@@ -136,7 +159,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
         car={listing}
         open={exitOpen}
         onOpenChange={setExitOpen}
-        onLeaving={setLeaving}
+        onLeaving={(leaving) => onLeaving?.(leaving)}
         onRemoved={() =>
           exitKind === "remove" ? navigate({ to: "/", search: lastBoardSearch(), replace: true }) : undefined
         }
@@ -146,7 +169,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
 
   return (
     <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
-      <BackLink />
+      {!readOnly && <BackLink />}
       {/* Wide screens: photos with the key specs under them (it is checked against
           them), then your take, options and description; the car's "driver detail" beside.
           Phones: one column in task order, with
@@ -167,10 +190,11 @@ export function ListingPage({ listingId }: { listingId: string }) {
           {board && listing.keySpecs.length > 0 && (
             <Section
               title="Key specs"
-              note={unchecked > 0 ? `${unchecked} to confirm` : undefined}
+              note={unchecked > 0 ? `${unchecked} ${readOnly ? "unconfirmed" : "to confirm"}` : undefined}
               aside={
                 // The photo-side checker; wide screens only, as phones confirm here.
-                unchecked > 0 && (
+                unchecked > 0 &&
+                !readOnly && (
                   <Button variant="outline" size="sm" onClick={() => setChecking(true)} className="-my-1 max-sm:hidden">
                     <ScanSearch data-icon="inline-start" aria-hidden />
                     Check {unchecked === 1 ? "1 key spec" : `${unchecked} key specs`}
@@ -180,19 +204,24 @@ export function ListingPage({ listingId }: { listingId: string }) {
               className="order-4 lg:order-none"
             >
               <p className="mb-3 text-[0.8125rem] text-muted-foreground">
-                Tap a value to set it. A dashed value is what the listing says: tap it to confirm.
+                {readOnly
+                  ? "In the owner's priority order. Dashed values come from the listing; the owner hasn't confirmed them yet."
+                  : "Tap a value to set it. A dashed value is what the listing says: tap it to confirm."}
               </p>
               <SpecSheet
                 listingId={listing.listingId}
                 modelId={listing.modelId}
                 keySpecs={listing.keySpecs}
                 board={board}
+                readOnly={readOnly}
               />
             </Section>
           )}
-          <div className="order-10 min-w-0 lg:order-none">
-            <YourTake listingId={listing.listingId} notes={listing.notes} pros={listing.pros} cons={listing.cons} />
-          </div>
+          {!readOnly && (
+            <div className="order-10 min-w-0 lg:order-none">
+              <YourTake listingId={listing.listingId} notes={listing.notes} pros={listing.pros} cons={listing.cons} />
+            </div>
+          )}
           {details.options.length > 0 && (
             <Section title="Options" className="order-8 lg:order-none">
               <ul className="gap-6 text-sm sm:columns-2">
@@ -214,12 +243,19 @@ export function ListingPage({ listingId }: { listingId: string }) {
 
         <div className="contents lg:flex lg:flex-col lg:gap-7">
           <div className="order-2 min-w-0 lg:order-none">
-            <CarDriver car={listing} board={board} distance={distance} />
+            <CarDriver car={listing} board={board} distance={distance} readOnly={readOnly} />
           </div>
           <div className="order-3 min-w-0 lg:order-none">
             <CarNumbers details={details} />
           </div>
-          {removed && <div className="order-3 min-w-0 lg:order-none">{offBoard}</div>}
+          {/* The owner's take is why a link was sent: beside the price on wide screens, and right
+              after the facts, before the key specs, on phones. */}
+          {readOnly && (
+            <div className="order-3 min-w-0 lg:order-none">
+              <TakeReadout notes={listing.notes} pros={listing.pros} cons={listing.cons} />
+            </div>
+          )}
+          {removed && !readOnly && <div className="order-3 min-w-0 lg:order-none">{offBoard}</div>}
           {board && (
             <div className="order-5 min-w-0 lg:order-none">
               <FitSection
@@ -228,6 +264,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
                 specDefs={board.keySpecs}
                 keySpecs={listing.keySpecs}
                 modelId={listing.modelId}
+                readOnly={readOnly}
               />
             </div>
           )}
@@ -259,14 +296,16 @@ export function ListingPage({ listingId }: { listingId: string }) {
                 Open the listing
                 <ArrowUpRight data-icon="inline-end" aria-hidden />
               </a>
-              <Link
-                to="/compare"
-                search={{ ids: listing.listingId }}
-                className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}
-              >
-                <Columns3 data-icon="inline-start" aria-hidden />
-                Compare with others
-              </Link>
+              {!readOnly && (
+                <Link
+                  to="/compare"
+                  search={{ ids: listing.listingId }}
+                  className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}
+                >
+                  <Columns3 data-icon="inline-start" aria-hidden />
+                  Compare with others
+                </Link>
+              )}
             </div>
           </Section>
 
@@ -277,8 +316,14 @@ export function ListingPage({ listingId }: { listingId: string }) {
           >
             <PriceLaps history={listing.history} removed={removed} />
             <p className="text-[0.8125rem] text-muted-foreground">
-              Added {formatDateTime(listing.firstSeenAt)}; last checked {formatDateTime(listing.lastCheckedAt)}. A
-              re-check that finds no change adds no line.
+              {readOnly ? (
+                <>Last checked {formatDateTime(listing.lastCheckedAt)}.</>
+              ) : (
+                <>
+                  Added {formatDateTime(listing.firstSeenAt)}; last checked {formatDateTime(listing.lastCheckedAt)}. A
+                  re-check that finds no change adds no line.
+                </>
+              )}
             </p>
             {failed && (
               <p className="mt-1 text-[0.8125rem] text-muted-foreground">
@@ -297,11 +342,14 @@ export function ListingPage({ listingId }: { listingId: string }) {
                   <>
                     {" "}
                     · {distance} away
-                    {board?.home && (
-                      <span className="text-muted-foreground"> (straight line from home, {board.home.place})</span>
-                    )}
+                    <span className="text-muted-foreground">
+                      {" "}
+                      (straight line from {readOnly ? "the owner's home" : "home"}
+                      {board?.home && `, ${board.home.place}`})
+                    </span>
                   </>
                 ) : (
+                  !readOnly && (
                   <span className="text-muted-foreground">
                     {seller.location && ". "}Set your home on the{" "}
                     <Link to="/map" className="text-foreground underline underline-offset-4">
@@ -309,9 +357,10 @@ export function ListingPage({ listingId }: { listingId: string }) {
                     </Link>{" "}
                     to see how far this car is.
                   </span>
+                  )
                 )}
               </p>
-              {mapboxToken && (
+              {mapboxToken && !readOnly && (
                 <Link
                   to="/map"
                   search={{ car: listing.listingId }}
@@ -324,7 +373,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
                 <Suspense fallback={<div className="mt-3 aspect-[2/1] rounded-lg bg-muted" />}>
                   <SellerMap
                     token={mapboxToken}
-                    listingId={listing.listingId}
+                    listingId={readOnly ? undefined : listing.listingId}
                     geo={listing.geo}
                     home={board?.home ?? null}
                     tier={listing.tier}
@@ -336,7 +385,12 @@ export function ListingPage({ listingId }: { listingId: string }) {
             </Section>
           )}
 
-          {!removed && offBoard}
+          {!readOnly && (
+            <Section title="Share" id="share-heading" className="order-11 lg:order-none">
+              <ShareCar listingId={listing.listingId} />
+            </Section>
+          )}
+          {!removed && !readOnly && offBoard}
         </div>
       </div>
     </main>
@@ -449,10 +503,10 @@ function BackLink() {
 
 // The page's frame while it loads: the back link, the photo and the price column where the
 // car's will land, so nothing jumps when it arrives. A screen tall, as the car's page always is.
-function ListingSkeleton({ theatre }: { theatre: boolean }) {
+export function ListingSkeleton({ theatre, backLink = true }: { theatre: boolean; backLink?: boolean }) {
   return (
     <main className="min-h-svh max-w-[1600px] px-4 pb-16 sm:px-8" aria-busy="true">
-      <BackLink />
+      {backLink && <BackLink />}
       <div className={cn("mt-2 flex flex-col gap-7 lg:grid lg:items-start lg:gap-x-11", galleryColumns(theatre))}>
         {/* The photo edge to edge on phones, then the thumbnail strip in the page's gutter. */}
         <div className="max-sm:-mx-4">

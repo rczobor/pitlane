@@ -80,6 +80,16 @@ export default defineSchema({
     .index("by_board_listing", ["boardId", "listingId"])
     .index("by_listing", ["listingId"]),
 
+  // Read-only links to one car each, for people without an account: whoever holds the token
+  // sees the car as the board's owner does, notes included (see convex/shares.ts).
+  shareLinks: defineTable({
+    boardId: v.id("boards"),
+    listingId: v.id("listings"),
+    token: v.string(),
+  })
+    .index("by_token", ["token"])
+    .index("by_board_listing", ["boardId", "listingId"]),
+
   // Listings the user shared to the app, e.g. from a phone's share sheet, that are not on
   // the board yet. The app never opens them itself: an agent or the extension captures
   // the page, and saving it clears the request (see convex/captures.ts).

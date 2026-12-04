@@ -56,7 +56,7 @@ export function MapPage() {
 }
 
 function MapView({ board }: { board: BoardData }) {
-  const { car } = useSearch({ from: "/map" });
+  const { car } = useSearch({ from: "/app/map" });
   const navigate = useNavigate({ from: "/map" });
   const places = useMemo(() => {
     const byKey = new Map<string, Place>();

@@ -5,6 +5,7 @@ import { action, internalMutation, mutation, query, type MutationCtx } from "./_
 import { appError } from "./errors";
 import { geocode } from "./geo";
 import { boardItem, boardListings, listingDetail, recordRemoved } from "./listings";
+import { stopSharing } from "./shares";
 import { isOwner, viewerAccess } from "./users";
 import { boardModel, homeLocation, keySpec, tiers } from "./validators";
 
@@ -77,8 +78,10 @@ export const putBack = mutation({
 export const remove = mutation({
   args: { listingId: v.id("listings") },
   handler: async (ctx, { listingId }) => {
-    const { item } = await ownItem(ctx, listingId);
+    const { board, item } = await ownItem(ctx, listingId);
     await ctx.db.delete("boardItems", item._id);
+    // Adding the car again starts it unshared, so an old link never comes back to life.
+    await stopSharing(ctx, board._id, listingId);
     const tracked = await ctx.db
       .query("boardItems")
       .withIndex("by_listing", (q) => q.eq("listingId", listingId))
