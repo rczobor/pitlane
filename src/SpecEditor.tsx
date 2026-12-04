@@ -107,6 +107,26 @@ function SheetRow({
       <Plus aria-hidden />
     </Button>
   );
+  const last = plus ? options.at(-1) : undefined;
+  const renderChip = (o: (typeof options)[number]) => {
+    const listing = spec.source === "listing" && spec.value === o.value;
+    return (
+      <ToggleGroupItem
+        key={o.value}
+        value={o.value}
+        className={cn(
+          // A long value (up to 60 characters) wraps inside its chip, never past the row.
+          "h-auto min-h-10 max-w-full shrink py-1 whitespace-normal wrap-anywhere sm:min-h-8",
+          // Dashed and unfilled, as on the cards: a fill means confirmed.
+          listing &&
+            "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-transparent data-pressed:font-semibold data-pressed:text-foreground",
+        )}
+      >
+        {o.label}
+        {listing && <span className="sr-only">(from the listing, tap to confirm)</span>}
+      </ToggleGroupItem>
+    );
+  };
   return (
     // Phones: number, name and source on one line, the chips under it, then the preference.
     // Wider: the number and name (source under it) in fixed columns, so the chips of every row
@@ -161,37 +181,17 @@ function SheetRow({
             // The chips flow in the row's own wrap rather than a box of their own.
             className="contents"
           >
-            {options.map((o, i) => {
-              const listing = spec.source === "listing" && spec.value === o.value;
-              const chip = (
-                <ToggleGroupItem
-                  key={o.value}
-                  value={o.value}
-                  className={cn(
-                    // A long value (up to 60 characters) wraps inside its chip, never past the row.
-                    "h-auto min-h-10 max-w-full shrink py-1 whitespace-normal wrap-anywhere sm:min-h-8",
-                    // Dashed and unfilled, as on the cards: a fill means confirmed.
-                    listing &&
-                      "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-transparent data-pressed:font-semibold data-pressed:text-foreground",
-                  )}
-                >
-                  {o.label}
-                  {listing && <span className="sr-only">(from the listing, tap to confirm)</span>}
-                </ToggleGroupItem>
-              );
-              // The last chip and "+" wrap as a pair, so "+" never sits alone on a line. The
-              // field it opens goes after the group: in it, arrow keys would move between chips.
-              return plus && i === options.length - 1 ? (
-                <span key={o.value} className="flex max-w-full items-center gap-1.5">
-                  {chip}
-                  {plus}
-                </span>
-              ) : (
-                chip
-              );
-            })}
+            {(plus ? options.slice(0, -1) : options).map(renderChip)}
+            {/* The last chip and "+" wrap as a pair, so "+" never sits alone on a line. "+" keeps
+                its slot as values are added, so it keeps focus. The field it opens goes after the
+                group: in it, arrow keys would move between chips. */}
+            {plus && (
+              <span className="flex max-w-full items-center gap-1.5">
+                {last && renderChip(last)}
+                {plus}
+              </span>
+            )}
           </ToggleGroup>
-          {options.length === 0 && plus}
           {adding && (
             <NewValueForm
               onAdd={onSave}
