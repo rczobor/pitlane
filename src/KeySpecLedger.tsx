@@ -107,7 +107,14 @@ export function SpecRow({ specs, defs, modelId }: { specs: ResolvedSpec[]; defs:
   if (specs.length === 0) return null;
   const slots = defs.slice(0, ledgerSize);
   return (
-    <div aria-label="Key specs" role="group" className="grid grid-cols-6 items-start gap-1">
+    // One column per slot, never narrower than a short name over "× No", so the row's own
+    // minimum keeps the cells readable instead of letting a neighbour squeeze them.
+    <div
+      aria-label="Key specs"
+      role="group"
+      style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(3.5rem, 1fr))` }}
+      className="grid items-start gap-1"
+    >
       {slots.map((def) => {
         const spec = specs.find((s) => s.id === def.id);
         if (!spec) return <div key={def.id} aria-hidden />;
