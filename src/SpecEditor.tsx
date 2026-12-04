@@ -113,7 +113,7 @@ function SheetRow({
               size="sm"
               // Compact on the line, with a touch target that reaches past it.
               className="relative -my-1 h-6 gap-1 px-1.5 text-xs text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-2"
-              aria-label={`Reset ${spec.name} to unknown`}
+              aria-label={`Reset ${spec.name}`}
               onClick={() => onSave(null)}
             >
               {/* No × here: on cards × means "No", so resetting must not look like it. */}
