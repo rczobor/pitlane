@@ -69,14 +69,11 @@ function SheetRow({
   onSave: (value: string | null) => void;
 }) {
   const nameId = useId();
-  const { hit, breaker } = specVerdict(spec, def, modelId);
+  const { breaker } = specVerdict(spec, def, modelId);
   const preferred = preferredFor(def, modelId);
-  // "Preferred" only for a confirmed match; otherwise what the user prefers, if anything.
-  const preference = hit
-    ? "Preferred"
-    : preferred.length > 0
-      ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}`
-      : undefined;
+  // Always names the value: a bare "Preferred" under the first chip read as that chip.
+  const preference =
+    preferred.length > 0 ? `You prefer ${preferred.map((v) => preferenceLabel(spec.kind, v)).join(" or ")}` : undefined;
   const choices = def?.choices ?? [];
   const options =
     spec.kind === "check"
