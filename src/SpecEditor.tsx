@@ -1,6 +1,7 @@
 import { useMutation } from "convex/react";
 import { ChevronDown, Plus, RotateCcw } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ function SheetRow({
 }) {
   const nameId = useId();
   const [adding, setAdding] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
   const { breaker } = specVerdict(spec, def, modelId);
   const preferred = preferredFor(def, modelId);
   // Only while the value misses it: on a met row it would repeat the chip above it. It always
@@ -93,10 +95,11 @@ function SheetRow({
   // Colours and seat types vary by car, so a choice spec takes new values here.
   const plus = spec.kind === "choice" && !adding && (
     <Button
+      ref={plusRef}
       type="button"
       variant="ghost"
       size="icon"
-      className="size-10 text-muted-foreground sm:size-8"
+      className="size-10 shrink-0 text-muted-foreground sm:size-8"
       aria-label={`New ${spec.name} value`}
       title="Other value"
       onClick={() => setAdding(true)}
@@ -165,7 +168,8 @@ function SheetRow({
                   key={o.value}
                   value={o.value}
                   className={cn(
-                    "h-10 sm:h-8",
+                    // A long value (up to 60 characters) wraps inside its chip, never past the row.
+                    "h-auto min-h-10 max-w-full shrink py-1 whitespace-normal wrap-anywhere sm:min-h-8",
                     // Dashed and unfilled, as on the cards: a fill means confirmed.
                     listing &&
                       "data-pressed:border-dashed data-pressed:border-foreground/60 data-pressed:bg-transparent data-pressed:font-semibold data-pressed:text-foreground",
@@ -178,7 +182,7 @@ function SheetRow({
               // The last chip and "+" wrap as a pair, so "+" never sits alone on a line. The
               // field it opens goes after the group: in it, arrow keys would move between chips.
               return plus && i === options.length - 1 ? (
-                <span key={o.value} className="flex items-center gap-1.5">
+                <span key={o.value} className="flex max-w-full items-center gap-1.5">
                   {chip}
                   {plus}
                 </span>
@@ -188,7 +192,16 @@ function SheetRow({
             })}
           </ToggleGroup>
           {options.length === 0 && plus}
-          {adding && <NewValueForm onAdd={onSave} onClose={() => setAdding(false)} />}
+          {adding && (
+            <NewValueForm
+              onAdd={onSave}
+              onClose={() => {
+                // Back on "+" once it is there again, so keyboard focus is not lost to the page.
+                flushSync(() => setAdding(false));
+                plusRef.current?.focus();
+              }}
+            />
+          )}
         </div>
       </div>
       {(breaker || preference) && (
@@ -256,9 +269,16 @@ export function ModelControl({
 // Colours and seat types vary by car, so new choices are added where they are needed.
 export function OtherChoice({ onAdd }: { onAdd: (value: string) => void }) {
   const [open, setOpen] = useState(false);
-  if (open) return <NewValueForm onAdd={onAdd} onClose={() => setOpen(false)} />;
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  if (open) {
+    const close = () => {
+      flushSync(() => setOpen(false));
+      buttonRef.current?.focus();
+    };
+    return <NewValueForm onAdd={onAdd} onClose={close} />;
+  }
   return (
-    <Button type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
+    <Button ref={buttonRef} type="button" variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => setOpen(true)}>
       <Plus data-icon="inline-start" aria-hidden />
       Other
     </Button>
