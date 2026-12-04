@@ -17,7 +17,7 @@ import { Gallery, galleryColumns, useTheatre } from "./Gallery";
 import { mapboxToken } from "./mapbox";
 import { PriceLaps } from "./PriceLaps";
 import { type CarExit, RemoveCarDialog } from "./RemoveCar";
-import { SpecReadout } from "./SpecEditor";
+import { SpecSheet } from "./SpecEditor";
 import { YourTake } from "./YourTake";
 
 const SellerMap = lazy(() => import("./SellerMap"));
@@ -147,7 +147,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
   return (
     <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
       <BackLink />
-      {/* Wide screens: photos with the key-spec readout under them (it is checked against
+      {/* Wide screens: photos with the key specs under them (it is checked against
           them), then your take, options and description; the car's "driver detail" beside.
           Phones: one column in task order, with
           the columns dissolved (display: contents) so `order` can interleave them: photos,
@@ -180,10 +180,9 @@ export function ListingPage({ listingId }: { listingId: string }) {
               className="order-4 lg:order-none"
             >
               <p className="mb-3 text-[0.8125rem] text-muted-foreground">
-                In your priority order. Dashed values come from the listing: confirm them against the photos, or pick
-                another.
+                Tap a value to set it. A dashed value is what the listing says: tap it to confirm.
               </p>
-              <SpecReadout
+              <SpecSheet
                 listingId={listing.listingId}
                 modelId={listing.modelId}
                 keySpecs={listing.keySpecs}
