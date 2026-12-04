@@ -10,7 +10,7 @@
     "denyWarnings": true,
     "reportUnusedDisableDirectives": "error"
   },
-  "ignorePatterns": ["convex/_generated/**", "dist/**", ".design/**", ".agents/**", ".claude/**", "spike/**"],
+  "ignorePatterns": ["convex/_generated/**", "dist/**", ".design/**", ".claude/**", "spike/**"],
   "rules": {
     "eslint/no-unused-vars": ["error", { "ignoreRestSiblings": true }],
     "typescript/no-misused-promises": "error",
@@ -42,6 +42,20 @@
         "@convex-dev/no-schema-import-cycle": "error",
         "@convex-dev/no-duplicate-indexes": "error"
       }
+    },
+    {
+      // Listings arrive as snapshots from the user's browser (README, Decisions).
+      "files": ["convex/**/*.ts", "shared/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "The app never fetches listing pages itself. Only photos.ts (image hosts) and geo.ts (geocoder) may fetch." }
+        ]
+      }
+    },
+    {
+      "files": ["convex/photos.ts", "convex/geo.ts", "**/*.test.ts"],
+      "rules": { "eslint/no-restricted-globals": "off" }
     },
     {
       // shadcn's Label is wired to its control by whoever renders it.
