@@ -47,7 +47,7 @@ export function CarDriver({
   const place = lane.findIndex((l) => l.listingId === car.listingId);
   const step = (by: -1 | 1) => {
     const [before, after] = by < 0 ? [lane[place - 2], lane[place - 1]] : [lane[place + 1], lane[place + 2]];
-    void move({ listingId: car.listingId, tier: car.tier, rank: rankBetween(before?.rank, after?.rank) });
+    void move({ listingId: car.listingId, tier: car.tier, rank: rankBetween(before?.rank, after?.rank), after: before?.listingId ?? null });
   };
   const label = tierName(car.tier);
 

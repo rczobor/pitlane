@@ -69,8 +69,9 @@ notes and pros/cons are yours.
 
 **Deleting a car from the board is the user's call too,** and only the web app offers it. It
 deletes the car's tier, notes and key-spec values; the listing's history and
-photos go once no board tracks it. A re-check never adds a removed car back:
-agents mark re-check saves, and those are refused for cars no longer on the board.
+photos go once no board tracks it. An agent never adds a deleted car back, even one
+that forgets to mark its save as a re-check, unless the user shares the car again;
+saving it in the extension adds it back.
 A car whose ad the user knows is gone (sold, withdrawn) can instead be marked
 removed, as a re-check would: it keeps everything, leaves the re-check list, and
 the board hides it until asked to show removed ads, and "Put back on board" undoes
@@ -79,7 +80,11 @@ owner may mark an ad removed or put it back.
 
 **Photos are copied into Convex storage** so they outlive the ad. Downloads are
 limited to each source's own image host, and
-redirects are refused.
+redirects are refused. A photo is stored once, whatever size a capture asks for. One the
+ad drops is kept but no longer shown, and comes back if the ad shows it again. A capture
+without photos leaves them as they are, since it most likely missed the gallery. A
+download that failed is tried again on the next capture, and one whose job died is
+queued again within the hour.
 
 **Locations come from OpenStreetMap; maps come from Mapbox.** A seller's postcode
 and city (plus the country, when the listing shows it) are turned into coordinates
@@ -93,7 +98,8 @@ both stay within its free tier for one person's watchlist.
 
 **Sharing a listing from the phone only queues its link.** The web app installs as
 an app (a PWA), and an installed app on Android shows up in the share sheet. A shared
-listing that is already on the board opens; a new one waits on the board until an
+listing that is already on the board opens; a new one is saved with a tap (any site can
+link to the share page, so opening it saves nothing) and waits on the board until an
 agent (`list_pending_captures`) or the extension captures it, since the app never
 fetches the page. iOS has no web share targets, so there it stays a home-screen app.
 Its service worker only precaches the scripts and styles for a quick start; the board
@@ -103,7 +109,8 @@ app left open offers a reload when a new one ships.
 **A car can be shared read-only by link** with someone who has no account. The car
 page's Share section makes the link (`/s/…`, with a random 128-bit code); whoever holds it
 sees that car's page as the owner does, notes, pros and cons included, but cannot change
-anything. The owner's home stays private: the page shows the distance, not the place. Stopping
+anything. The owner's home stays private: the page shows the distance, rounded to 20 km, not
+the place; exact distances from a few shared cars would give the home away. Stopping
 sharing deletes the link, and so does deleting the car from the board; sharing again makes a
 new one.
 
@@ -250,7 +257,9 @@ apart. `CONVEX_DEPLOY_KEY` in Vercel picks the target: the production
 deployment's deploy key for Production, and a preview deploy key from the Convex
 project settings for Preview. The preview cleanup workflow uses its own preview deploy
 key, the `CONVEX_PREVIEW_DEPLOY_KEY` repository secret. Every path is served
-`index.html` so deep links survive a reload.
+`index.html` so deep links survive a reload. Its image optimizer resizes photos from
+production's Convex storage only, so nobody else's files can use up its quota; if
+production moves to another deployment, update the host there, or photos load full size.
 
 A new preview deployment starts with the synthetic fixture board
 ([`convex/fixtures.ts`](convex/fixtures.ts), without photos); the first account to

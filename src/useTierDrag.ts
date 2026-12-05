@@ -29,8 +29,8 @@ export type TierViewProps = {
   lots: Map<string, number>;
   canMarkRemoved: boolean;
   onAction: (listing: BoardListing, action: CarAction) => void;
-  /** Saves a drag: the car's new tier and rank. */
-  onMove: (listingId: string, tier: Tier, rank: number) => void;
+  /** Saves a drag: the car's new tier and rank, and the car it now follows (null at the top). */
+  onMove: (listingId: string, tier: Tier, rank: number, after: string | null) => void;
   /** Applies one keyboard step to a car; see stepCar. */
   onStep: (listingId: string, step: Step) => void;
 };
@@ -158,7 +158,7 @@ export function useTierDrag({ lanes: boardLanes, byId, onMove, axis }: Pick<Tier
     // Dropped back where it started: nothing to save.
     if (tier === dragged.tier && lanes[tier].join() === boardLanes[tier].join()) return;
     const placed = rankIn(lanes, id, (other) => byId.get(other)?.rank);
-    if (placed) onMove(id, placed.tier, placed.rank);
+    if (placed) onMove(id, placed.tier, placed.rank, placed.after);
   }
 
   const dndProps: DndContextProps = {

@@ -28,6 +28,10 @@ test("a shared listing waits until a capture saves it, then opens as the car", a
   await me.mutation(api.users.ensureUser, {});
   const url = listingSite.canonicalUrl("10000000000003");
 
+  // Opening the share page only looks: nothing is queued until the user taps Save.
+  expect(await t.query(api.captures.find, { url })).toBeNull();
+  expect(await me.query(api.captures.find, { url })).toEqual({ listingId: null });
+  expect(await me.query(api.captures.pending, {})).toEqual([]);
   expect(await me.mutation(api.captures.share, { url: `${url}&utm_source=share`, title: " Alfa Romeo Giulia " })).toEqual({ listingId: null });
   // Sharing it again does not queue it twice.
   await me.mutation(api.captures.share, { url });
@@ -38,6 +42,7 @@ test("a shared listing waits until a capture saves it, then opens as the car", a
   const { listingId } = await t.mutation(internal.listings.save, { boardId, capturedBy: "mcp", url, data: car });
   expect(await me.query(api.captures.pending, {})).toEqual([]);
   expect(await me.mutation(api.captures.share, { url })).toEqual({ listingId });
+  expect(await me.query(api.captures.find, { url })).toEqual({ listingId });
   expect(await me.query(api.captures.pending, {})).toEqual([]);
 });
 

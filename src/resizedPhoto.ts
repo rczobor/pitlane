@@ -10,7 +10,8 @@ const quality = 75;
  * optimizer (`images` in vercel.json), which resizes it, re-encodes it as AVIF or WebP and
  * caches the result, so Convex serves each full-size original (up to 20 MB) about once.
  * Dev builds, and photos that are not in this deployment's storage (the listing site's own
- * URL, kept when archiving failed), load the URL as it is.
+ * URL, kept when archiving failed), load the URL as it is. The optimizer only takes
+ * production's Convex host, so previews' photos fall back to the original too.
  */
 export function resizedPhoto(url: string, width: Width, hiDpiWidth?: Width) {
   if (!import.meta.env.PROD || !url.startsWith(`${import.meta.env.CONVEX_URL}/api/storage/`)) return { src: url };

@@ -86,13 +86,15 @@ export function Board() {
   const byId = new Map(board.listings.map((l) => [l.listingId as string, l]));
   const lanes = laneIds(visible);
   const carName = (listing: BoardListing) => modelsById.get(listing.modelId ?? "")?.name ?? listing.title;
+  // The car a moved car now follows, which the server places it after; null at the top.
+  const followed = (after: string | null) => (after === null ? null : byId.get(after)?.listingId);
 
   // Saves the car's place in `next` and says where it went.
   function place(next: Lanes, id: string) {
     const car = byId.get(id);
     const placed = rankIn(next, id, (other) => byId.get(other)?.rank);
     if (!car || !placed) return;
-    void move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank });
+    void move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank, after: followed(placed.after) });
     setAnnouncement(`${carName(car)} moved to ${tierName(placed.tier)}, ${ordinal(placed.index + 1)}`);
   }
 
@@ -111,9 +113,9 @@ export function Board() {
         setRemoveOpen(true);
       }
     },
-    onMove: (id, tier, rank) => {
+    onMove: (id, tier, rank, after) => {
       const car = byId.get(id);
-      if (car) void move({ listingId: car.listingId, tier, rank });
+      if (car) void move({ listingId: car.listingId, tier, rank, after: followed(after) });
     },
     onStep: (id, step) => {
       const next = stepCar(lanes, id, step);

@@ -31,7 +31,7 @@ async function setup() {
   const t = convexTest(schema, modules);
   const boardId = await seedOwner(t);
   const url = listingSite.canonicalUrl("10000000000002");
-  const save = () => t.mutation(internal.listings.save, { boardId, capturedBy: "test", url, data: car });
+  const save = (capturedBy = "test") => t.mutation(internal.listings.save, { boardId, capturedBy, url, data: car });
   const { listingId } = await save();
   const me = await signIn(t, "owner");
   await me.mutation(api.board.setNotes, { listingId, notes: "Ask about the clutch", pros: ["Manual"] });
@@ -55,7 +55,8 @@ test("anyone with the link sees the car and the owner's notes, but not where hom
 
   const shared = await t.query(api.shares.car, { token });
   expect(shared?.car).toMatchObject({ title: car.title, notes: "Ask about the clutch", pros: ["Manual"] });
-  expect(shared?.distanceKm).toBeCloseTo(504, -1);
+  // Rounded to 20 km: exact distances from a few shared cars would pin the home down.
+  expect(shared?.distanceKm).toBe(500);
   expect(JSON.stringify(shared)).not.toMatch(/Berlin|52\.52/);
   expect(await t.query(api.shares.car, { token: "not-a-token" })).toBeNull();
 });
@@ -81,8 +82,8 @@ test("deleting the car from the board ends its link for good", async () => {
   const token = await me.mutation(api.shares.create, { listingId });
   await me.mutation(api.board.remove, { listingId });
   expect(await t.run((ctx) => ctx.db.query("shareLinks").collect())).toEqual([]);
-  // Added again, it starts unshared.
-  const { listingId: again } = await save();
+  // Added again (in the extension: agents may not add a deleted car back), it starts unshared.
+  const { listingId: again } = await save("extension");
   expect(await me.query(api.shares.forListing, { listingId: again })).toBeNull();
   expect(await t.query(api.shares.car, { token })).toBeNull();
 });
@@ -123,5 +124,5 @@ test("a link sends only its car's model and the preferences that apply to it", a
       preferred: [{ value: "Buckets", models: ["gt3"] }],
     },
   ]);
-  expect(Number.isInteger(shared?.distanceKm)).toBe(true);
+  expect((shared?.distanceKm ?? 1) % 20).toBe(0);
 });

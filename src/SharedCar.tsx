@@ -31,7 +31,7 @@ export function SharedCar({ token }: { token: string }) {
         <CarView
           listing={shared.car}
           board={{ models: shared.models, keySpecs: shared.keySpecs }}
-          distance={shared.distanceKm === null ? null : formatKm(shared.distanceKm)}
+          distance={shared.distanceKm === null ? null : shared.distanceKm === 0 ? "under 10\u00a0km" : `about ${formatKm(shared.distanceKm)}`}
         />
       )}
     </div>
