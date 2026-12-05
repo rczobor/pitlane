@@ -164,11 +164,22 @@ function ItemList({
     // A refused item comes back into the field, unless something new was typed there meanwhile.
     if (value) void onChange([...items, value]).then((saved) => saved || setDraft((now) => now || value));
   };
+  const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const remove = (i: number) => {
+    // Rows are keyed by position, so a focused × stays put for the item that moves up; only
+    // the last row unmounts, and its focus goes to the row above, or to the field.
+    if (i === items.length - 1) {
+      const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("button[data-remove]");
+      (buttons?.[i - 1] ?? inputRef.current)?.focus();
+    }
+    void onChange(items.filter((_, j) => j !== i));
+  };
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
       {items.length > 0 && (
-        <ul aria-label={label} className="space-y-1">
+        <ul ref={listRef} aria-label={label} className="space-y-1">
           {items.map((item, i) => (
             // Keyed by position so an item's row, and its focus, survive saving an edit.
             <li key={i} className="flex items-start gap-2 text-sm">
@@ -183,7 +194,9 @@ function ItemList({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Remove ${label.toLowerCase().slice(0, -1)}: ${item}`}
-                onClick={() => onChange(items.filter((_, j) => j !== i))}
+                data-remove
+                className="touch-target"
+                onClick={() => remove(i)}
               >
                 <X aria-hidden />
               </Button>
@@ -199,6 +212,7 @@ function ItemList({
         }}
       >
         <Input
+          ref={inputRef}
           aria-label={`Add to ${label.toLowerCase()}`}
           value={draft}
           maxLength={200}
