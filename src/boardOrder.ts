@@ -89,6 +89,20 @@ export function neighbours<Car extends { listingId: string; tier: Tier; rank: nu
   return { previous: ids[index - 1], next: ids[index + 1], first: ids.find((id) => id !== current.listingId), index, count: ids.length, listed };
 }
 
+/**
+ * Keyboard moves on a focused car: Alt+Shift plus an arrow key (see each view for the mapping).
+ * Not Alt alone: Alt+← and Alt+→ are the browser's Back and Forward on Windows and Linux.
+ */
+export function keyStep(
+  event: { key: string; altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void },
+  map: Partial<Record<string, Step>>,
+): Step | undefined {
+  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return undefined;
+  const step = map[event.key];
+  if (step) event.preventDefault();
+  return step;
+}
+
 export function ordinal(n: number) {
   const tens = n % 100;
   const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";

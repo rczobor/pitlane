@@ -73,6 +73,11 @@ export const specTone = (spec: ResolvedSpec, { hit }: { hit: boolean }) =>
     hit && "bg-foreground text-background dark:bg-foreground",
   );
 
+// The spec's name over its value. Muted grey on a confirmed cell's fill falls under 4.5:1,
+// so there it is the ink at 75%.
+const labelTone = (spec: ResolvedSpec, hit: boolean) =>
+  hit ? "text-background/75" : spec.value !== null && spec.source === "you" ? "text-foreground/75" : "text-muted-foreground";
+
 const marks = {
   year: ["Out", "outside the model's years"],
   mileage: ["Over", "over the model's mileage limit"],
@@ -143,7 +148,7 @@ function SpecCell({ spec, hit, breaker }: { spec: ResolvedSpec; hit: boolean; br
         spec.value === null && "font-medium text-muted-foreground",
       )}
     >
-      <span className={cn("block text-[0.6875rem] font-normal", hit ? "text-background/75" : "text-muted-foreground")}>
+      <span className={cn("block text-[0.6875rem] font-normal", labelTone(spec, hit))}>
         {spec.name}
         <span className="sr-only">: </span>
       </span>
@@ -180,7 +185,7 @@ function LedgerCell({ spec, hit, breaker, size }: { spec: ResolvedSpec; hit: boo
           className={cn(
             "leading-tight break-words",
             size === "lg" ? "text-xs" : "text-[0.6875rem]",
-            hit ? "text-background/75" : "text-muted-foreground",
+            labelTone(spec, hit),
           )}
         >
           {spec.name}

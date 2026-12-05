@@ -180,8 +180,10 @@ function TierPosition({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:h-11"
+          // Stays focusable at the end of the tier, so focus is not dropped to the page top.
+          className="max-sm:h-11 data-disabled:pointer-events-none data-disabled:opacity-50"
           disabled={place === 0}
+          focusableWhenDisabled
           aria-label={`Move up in ${tierName(tier)}`}
           onClick={() => onStep(-1)}
         >
@@ -191,8 +193,9 @@ function TierPosition({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:h-11"
+          className="max-sm:h-11 data-disabled:pointer-events-none data-disabled:opacity-50"
           disabled={place === count - 1}
+          focusableWhenDisabled
           aria-label={`Move down in ${tierName(tier)}`}
           onClick={() => onStep(1)}
         >

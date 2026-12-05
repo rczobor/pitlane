@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
-import { type Lanes, lotNumbers, moveLocally, neighbours, ordinal, rankIn, stepCar } from "./boardOrder";
+import { keyStep, type Lanes, lotNumbers, moveLocally, neighbours, ordinal, rankIn, stepCar } from "./boardOrder";
 
 const lanes: Lanes = { S: ["s1"], A: ["a1", "a2"], B: [], watching: ["w1"], rejected: [] };
 
@@ -82,4 +82,19 @@ test("a car's neighbours follow the board's order, and a car the view leaves out
   // Just checked off the check view: still between its old neighbours, not counted as a lot.
   const checked = car("a3", "A", 3);
   expect(neighbours(shown, checked)).toMatchObject({ previous: "a2", next: "w1", listed: false });
+});
+
+test("Alt+Shift+arrow moves a focused car; Alt+arrow alone stays the browser's Back and Forward", () => {
+  const map = { ArrowUp: { by: "place", delta: -1 } } as const;
+  const press = (key: string, mods: { altKey?: boolean; shiftKey?: boolean }) => {
+    let prevented = false;
+    const step = keyStep(
+      { key, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, preventDefault: () => (prevented = true), ...mods },
+      map,
+    );
+    return { step, prevented };
+  };
+  expect(press("ArrowUp", { altKey: true, shiftKey: true })).toEqual({ step: map.ArrowUp, prevented: true });
+  expect(press("ArrowUp", { altKey: true })).toEqual({ step: undefined, prevented: false });
+  expect(press("ArrowLeft", { altKey: true, shiftKey: true })).toEqual({ step: undefined, prevented: false });
 });

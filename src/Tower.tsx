@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { ImageOff } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import { evaluate } from "../shared/fit";
+import { keyStep } from "./boardOrder";
 import { CardMenu } from "./BoardActions";
 import { type BoardListing, formatKm, formatPrice, type KeySpecDef, type Tier, tiers } from "./format";
 import { InkMark, SpecMarks } from "./KeySpecLedger";
@@ -13,7 +14,7 @@ import { PriceChange } from "./PriceChange";
 import { cardSnow } from "./Festive";
 import { resizedPhoto } from "./resizedPhoto";
 import { sectionSlabColor } from "./TierSlab";
-import { keyStep, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
+import { sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -102,7 +103,7 @@ function TowerSector({
 
 type RowProps = { view: TierViewProps; specDefs: KeySpecDef[] };
 
-// A long press lifts the card to drag it up or down the board; Alt+↑/↓ moves the focused car
+// A long press lifts the card to drag it up or down the board; Alt+Shift+↑/↓ moves the focused car
 // one place, into the next tier at a sector's edge.
 function SortableCard({ listing, ...props }: RowProps & { listing: BoardListing }) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: listing.listingId });
@@ -172,6 +173,7 @@ function TowerCard({
         draggable={false}
         onClick={() => openCar(listing.listingId)}
         data-car={listing.listingId}
+        aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
         className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <Photo listing={listing} />

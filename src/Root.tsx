@@ -52,6 +52,18 @@ function SignedIn() {
     // short one) then keeps the bank at the bottom of the screen instead of right under its
     // content, where it would jump down as the page fills in.
     <div className="flex min-h-svh flex-col">
+      {/* Past the header's links to the page, for keyboards; shown only when focused. Focused by
+          hand: a #main hash would go through the router. */}
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+        className="sr-only z-50 rounded-md bg-slab px-3 py-2 text-sm font-semibold text-slab-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-4"
+      >
+        Skip to content
+      </a>
       <header
         className={cn(
           // Wraps the nav under the wordmark when both do not fit: in season the tree and the
@@ -71,11 +83,12 @@ function SignedIn() {
           </Link>
           {festive.active && <Tree />}
         </div>
-        {/* Phones show the icons only; the labels stay for screen readers. */}
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+        {/* Phones show the icons only; the labels stay for screen readers. Each icon takes a
+            44px tap (touch-target), so phones space them wider to keep those from overlapping. */}
+        <nav aria-label="Main" className="ml-auto flex items-center gap-1 max-sm:gap-4">
           <Link
             to="/add"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "relative" })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
             activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
           >
             {/* Not a "+": it opens the setup guide, not a form to add one car. */}
@@ -84,7 +97,7 @@ function SignedIn() {
           </Link>
           <Link
             to="/compare"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "relative" })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
             activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
           >
             <Columns3 data-icon="inline-start" aria-hidden />
@@ -92,7 +105,7 @@ function SignedIn() {
           </Link>
           <Link
             to="/map"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "relative" })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
             activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
           >
             <MapIcon data-icon="inline-start" aria-hidden />
@@ -100,11 +113,11 @@ function SignedIn() {
           </Link>
           <Link
             to="/settings"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "relative" })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
             activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
           >
             <SlidersHorizontal data-icon="inline-start" aria-hidden />
-            <span className="max-sm:sr-only">Specs</span>
+            <span className="max-sm:sr-only">Models and key specs</span>
           </Link>
           {festive.season && <DecorationsToggle active={festive.active} onToggle={festive.toggle} />}
           {/* Sized like Clerk's avatar, which mounts a moment after the rest of the header:
@@ -114,7 +127,9 @@ function SignedIn() {
           </div>
         </nav>
       </header>
-      <Outlet />
+      <div id="main" tabIndex={-1} className="outline-none">
+        <Outlet />
+      </div>
       {festive.active && (
         <>
           <SnowBank className="mt-auto" />

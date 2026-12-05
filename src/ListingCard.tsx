@@ -177,6 +177,7 @@ export function ListingCard({
   preview = false,
   showTier = false,
   subgrid = false,
+  keyShortcuts,
   className,
 }: CardProps & {
   listing: BoardListing;
@@ -192,6 +193,8 @@ export function ListingCard({
   preview?: boolean;
   /** A lot or compact card whose parent spans two rows of the catalogue's grid as a subgrid. */
   subgrid?: boolean;
+  /** The keys that move the focused card on the board, for assistive tech (aria-keyshortcuts). */
+  keyShortcuts?: string;
 }) {
   const { specs } = listing;
   const { dealBreakers, checks } = evaluate(
@@ -334,6 +337,7 @@ export function ListingCard({
       draggable={false}
       onClick={() => openCar(listing.listingId)}
       data-car={listing.listingId}
+      aria-keyshortcuts={keyShortcuts}
       className={frame}
     >
       {card}
@@ -456,7 +460,8 @@ function Badges({ listing, home }: { listing: BoardListing; home?: Point | null 
 // The title sits right below, so the panel only states what is missing.
 export function NoPhoto({ className, label = "No photo saved" }: { className?: string; label?: string }) {
   return (
-    <div className={cn("flex size-full items-center justify-center gap-2 text-sm text-muted-foreground", className)}>
+    // Ink at 75%, not muted grey: grey on the photo box's fill is under 4.5:1.
+    <div className={cn("flex size-full items-center justify-center gap-2 text-sm text-foreground/75", className)}>
       <ImageOff className="size-4" aria-hidden />
       {label}
     </div>

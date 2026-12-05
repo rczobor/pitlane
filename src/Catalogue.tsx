@@ -2,13 +2,14 @@ import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type MouseEvent, useEffect, useState } from "react";
+import { keyStep } from "./boardOrder";
 import { CardMenu } from "./BoardActions";
 import { cardSnow } from "./Festive";
 import { type BoardListing, type Tier, tiers } from "./format";
 import { type CardVariant, ListingCard } from "./ListingCard";
 import { scrollBehavior } from "./Strip";
 import { sectionSlabColor } from "./TierSlab";
-import { indexTarget, keyStep, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
+import { indexTarget, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { cn } from "@/lib/utils";
 
 const sectionId = (tier: Tier) => `tier-${tier}`;
@@ -279,7 +280,7 @@ function SortableLot({ listing, variant, view }: { listing: BoardListing; varian
   const subgrid = variant === "lot" || variant === "compact";
   const snow = variant === "index" ? undefined : cardSnow(listing.listingId);
   return (
-    // Alt+arrow keys arrive here from the focused lot link.
+    // Alt+Shift+arrow keys arrive here from the focused lot link.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       ref={setNodeRef}
@@ -311,6 +312,7 @@ function SortableLot({ listing, variant, view }: { listing: BoardListing; varian
         variant={variant}
         {...view.cardProps(listing)}
         subgrid={subgrid}
+        keyShortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
         className={cn("w-full", variant === "index" && "pr-11")}
       />
       <CardMenu

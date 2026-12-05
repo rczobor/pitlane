@@ -36,7 +36,7 @@ export function FitSection({ car, criteria, specDefs, keySpecs, modelId, readOnl
       <Separator className="my-3" />
       {total === 0 && dealBreakers.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {readOnly ? "No criteria set for this car." : "Set a budget, years, mileage or preferred values in Specs."}
+          {readOnly ? "No criteria set for this car." : "Set a budget, years, mileage or preferred values in Models and key specs."}
         </p>
       ) : (
       <ul className="space-y-1 text-sm">
