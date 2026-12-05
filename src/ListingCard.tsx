@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Ban, ImageOff } from "lucide-react";
+import { Ban, ImageOff, MapPin } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
@@ -442,10 +442,12 @@ function Badges({ listing, home }: { listing: BoardListing; home?: Point | null 
         </Tooltip>
       )}
       {/* The country is enough to judge the trip at a glance; the place and distance
-          are on hover and on the car page. */}
+          are on hover and on the car page. The pin marks it as a place, so "AT" (Austria)
+          beside "MT" never reads as an automatic. */}
       {country && (
         <Tooltip>
           <TooltipTrigger render={<Badge variant="outline" />}>
+            <MapPin data-icon="inline-start" aria-hidden />
             <span aria-hidden>{country}</span>
             <span className="sr-only">Seller: {place}</span>
           </TooltipTrigger>

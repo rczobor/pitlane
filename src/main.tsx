@@ -14,15 +14,9 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AddCars } from "./AddCars";
 import { Board, type BoardSearch } from "./Board";
-import { Compare } from "./Compare";
 import { openCar } from "./ListingCard";
-import { ListingPage } from "./ListingPage";
 import { Root } from "./Root";
-import { Settings } from "./Settings";
-import { Share } from "./Share";
-import { SharedCar } from "./SharedCar";
 import { SaveFailure } from "./SaveFailure";
 import { UpdatePrompt } from "./UpdatePrompt";
 import "./styles.css";
@@ -32,13 +26,13 @@ const convex = new ConvexReactClient(import.meta.env.CONVEX_URL);
 const rootRoute = createRootRoute();
 // Every page of the app sits behind sign-in (Root); a shared car's link sits beside it.
 const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: Root });
+// Every page but the board loads its code when first opened (the router fetches it alongside
+// the page's data); the installed app's service worker precaches them all.
 // A read-only car for anyone holding the link, signed in or not (see convex/shares.ts).
 const sharedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/s/$token",
-  component: function SharedRoute() {
-    return <SharedCar token={sharedRoute.useParams().token} />;
-  },
+  component: lazyRouteComponent(() => import("./SharedCar"), "SharedRoute"),
 });
 // `model` narrows the board to one model: that model's own tier list. `check` keeps only
 // cars with key specs still to check (from the listing or unknown).
@@ -59,10 +53,7 @@ const compareRoute = createRoute({
   path: "/compare",
   validateSearch: (search: Record<string, unknown>): { ids?: string } =>
     typeof search.ids === "string" ? { ids: search.ids } : {},
-  component: function CompareRoute() {
-    const { ids } = compareRoute.useSearch();
-    return <Compare ids={ids?.split(",").filter(Boolean) ?? []} />;
-  },
+  component: lazyRouteComponent(() => import("./Compare"), "CompareRoute"),
 });
 // `car` selects the place of that car. The map library is large, so it loads with this page only.
 const mapRoute = createRoute({
@@ -72,8 +63,16 @@ const mapRoute = createRoute({
     typeof search.car === "string" ? { car: search.car } : {},
   component: lazyRouteComponent(() => import("./MapPage"), "MapPage"),
 });
-const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings", component: Settings });
-const addRoute = createRoute({ getParentRoute: () => appRoute, path: "/add", component: AddCars });
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/settings",
+  component: lazyRouteComponent(() => import("./Settings"), "Settings"),
+});
+const addRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/add",
+  component: lazyRouteComponent(() => import("./AddCars"), "AddCars"),
+});
 // The assistants' guide lived here before the extension joined it; old links and bookmarks still work.
 const connectRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -91,9 +90,7 @@ const shareRoute = createRoute({
     ...(typeof search.text === "string" && { text: search.text }),
     ...(typeof search.url === "string" && { url: search.url }),
   }),
-  component: function ShareRoute() {
-    return <Share {...shareRoute.useSearch()} />;
-  },
+  component: lazyRouteComponent(() => import("./Share"), "ShareRoute"),
 });
 const listingRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -113,11 +110,7 @@ const listingRoute = createRoute({
       new Promise((resolve) => setTimeout(resolve, 400)),
     ]);
   },
-  component: function Listing() {
-    const { listingId } = listingRoute.useParams();
-    // Keyed so check mode, open editors and unsaved notes never carry over to another car.
-    return <ListingPage key={listingId} listingId={listingId} />;
-  },
+  component: lazyRouteComponent(() => import("./ListingPage"), "ListingRoute"),
 });
 
 // iOS Safari's swipe back already slides the board in, so animating again once it lands

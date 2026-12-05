@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { ArrowLeft, Ban, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,11 +28,19 @@ import { NoPhoto } from "./ListingCard";
 import { PriceChange } from "./PriceChange";
 import { resizedPhoto } from "./resizedPhoto";
 import { TierSlab } from "./TierSlab";
+import { useTitle } from "./useTitle";
 
 export const maxCompared = 3;
 
+// `ids` is a comma-separated list, so a comparison is a plain shareable URL.
+export function CompareRoute() {
+  const { ids } = useSearch({ from: "/app/compare" });
+  return <Compare ids={ids?.split(",").filter(Boolean) ?? []} />;
+}
+
 export function Compare({ ids }: { ids: string[] }) {
   const board = useQuery(api.board.get);
+  useTitle("Compare");
   const navigate = useNavigate();
   const setIds = (next: string[]) =>
     void navigate({ to: "/compare", search: next.length > 0 ? { ids: next.join(",") } : {}, replace: true });

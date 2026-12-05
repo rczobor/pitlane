@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -39,6 +39,12 @@ import { TakeReadout, YourTake } from "./YourTake";
 const SellerMap = lazy(() => import("./SellerMap"));
 
 type Car = NonNullable<FunctionReturnType<typeof api.board.listing>>;
+
+export function ListingRoute() {
+  const { listingId } = useParams({ from: "/app/listings/$listingId" });
+  // Keyed so check mode, open editors and unsaved notes never carry over to another car.
+  return <ListingPage key={listingId} listingId={listingId} />;
+}
 
 export function ListingPage({ listingId }: { listingId: string }) {
   const listing = useQuery(api.board.listing, { listingId });

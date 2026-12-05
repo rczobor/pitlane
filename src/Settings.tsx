@@ -24,6 +24,7 @@ import type { Criteria, Preference } from "../shared/fit";
 import { type BoardData, type BoardListing, type BoardModel, type KeySpecDef, type ResolvedSpec } from "./format";
 import { ListingCard } from "./ListingCard";
 import { preferenceLabel } from "./SpecEditor";
+import { useTitle } from "./useTitle";
 
 // The form's opening while the board loads: the Models heading and rows the height of a model's
 // fields. At least a screen tall, since the form's length depends on the models and key specs,
@@ -47,6 +48,7 @@ function SettingsSkeleton() {
 
 export function Settings() {
   const board = useQuery(api.board.get);
+  useTitle("Models and key specs");
   return (
     <main className="px-4 pb-16 sm:px-8">
       <div className="max-w-3xl">

@@ -1,4 +1,4 @@
-import { Link, Navigate } from "@tanstack/react-router";
+import { Link, Navigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { Import, Send } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +7,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { findListingUrl } from "./sharedText";
 import { CopyField } from "./AddCars";
 import { SharedListing } from "./PendingCaptures";
+import { useTitle } from "./useTitle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -19,6 +20,11 @@ type State =
   | { kind: "queued" }
   | { kind: "open"; listingId: Id<"listings"> }
   | { kind: "failed" };
+
+// The share sheet's three fields arrive as the address's search.
+export function ShareRoute() {
+  return <Share {...useSearch({ from: "/app/share" })} />;
+}
 
 // Where the installed app's share target lands (see the manifest in vite.config.ts). A car
 // already on the board opens; a new one is saved to wait on the board until it is captured,
@@ -43,9 +49,6 @@ export function Share({ title, text, url }: Shared) {
     );
   };
 
-  const opens = found?.listingId ?? (state.kind === "open" ? state.listingId : null);
-  if (opens) return <Navigate to="/listings/$listingId" params={{ listingId: opens }} replace />;
-
   const checking = !!listing && !found;
   const heading = !listing
     ? "Not a listing link"
@@ -58,6 +61,10 @@ export function Share({ title, text, url }: Shared) {
           : state.kind === "saving"
             ? "Saving…"
             : "Not on your board yet";
+  useTitle(heading);
+
+  const opens = found?.listingId ?? (state.kind === "open" ? state.listingId : null);
+  if (opens) return <Navigate to="/listings/$listingId" params={{ listingId: opens }} replace />;
   return (
     <main className="px-4 pt-4 pb-16 sm:px-8">
       <div className="max-w-prose space-y-4">

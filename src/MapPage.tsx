@@ -11,6 +11,7 @@ import { ListingCard } from "./ListingCard";
 import { createMap, homeMarker, mapUnavailable, pinOffset, span } from "./basemap";
 import { mapboxToken } from "./mapbox";
 import { countClass, homeClass, notchClass, pinClass, pinFor } from "./pins";
+import { useTitle } from "./useTitle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ function MapSkeleton() {
 
 export function MapPage() {
   const board = useQuery(api.board.get);
+  useTitle("Map");
   return (
     <main className="px-4 pb-16 sm:px-8">
       <Link to="/" className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>

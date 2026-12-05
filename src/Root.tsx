@@ -6,13 +6,30 @@ import { useEffect, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { DecorationsToggle, Lights, SnowBank, Snowfall, Tree, useFestive } from "./Festive";
+import { useTitle } from "./useTitle";
 
 export function Root() {
   const { isLoading, isAuthenticated } = useConvexAuth();
-  if (isLoading) return null;
+  if (isLoading) return <LoadingShell />;
   return isAuthenticated ? <SignedIn /> : <SignInScreen />;
+}
+
+// While sign-in status loads, and while a first sign-in sets up the board: the wordmark where
+// the signed-in header puts it, rather than a blank screen.
+function LoadingShell() {
+  const festive = useFestive();
+  return (
+    <div className="min-h-svh" aria-busy="true">
+      <header className={cn("flex items-center px-4 pt-6 pb-4 sm:px-8", festive.active && "pt-10 sm:pt-12")}>
+        <span className="condensed rounded-md bg-slab px-2 py-1 text-2xl leading-none font-extrabold tracking-tight text-slab-foreground">
+          Pitlane
+        </span>
+      </header>
+    </div>
+  );
 }
 
 function SignedIn() {
@@ -45,7 +62,7 @@ function SignedIn() {
       </main>
     );
   }
-  if (board === null) return null;
+  if (board === null) return <LoadingShell />;
 
   return (
     // At least a screen tall with the snow bank pushed to its foot: a page still loading (or a
@@ -142,6 +159,7 @@ function SignedIn() {
 
 function SignInScreen() {
   const festive = useFestive();
+  useTitle("Sign in");
   return (
     // content-start: on phones the rows stack, and a stretched grid would hand the empty
     // screen to the pit board until Clerk's form mounts below it, then shrink it.
@@ -162,7 +180,14 @@ function SignInScreen() {
         {/* Hash routing keeps Clerk's steps out of the app's routes, and signing in
             returns to the page that was opened. Sign-up is invite-only, so invited
             people arrive through Clerk's email link. */}
-        <SignIn routing="hash" fallbackRedirectUrl={location.pathname + location.search} />
+        {/* Clerk's form arrives a moment after the page (its UI loads on demand); a card-sized
+            placeholder holds its place in the same cell until it does. */}
+        <div className="group grid">
+          <Skeleton className="col-start-1 row-start-1 h-96 w-full max-w-100 rounded-xl group-has-[.cl-rootBox]:hidden" />
+          <div className="col-start-1 row-start-1 min-w-0">
+            <SignIn routing="hash" fallbackRedirectUrl={location.pathname + location.search} />
+          </div>
+        </div>
       </div>
     </main>
   );

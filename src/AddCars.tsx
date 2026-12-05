@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { version as extensionVersion } from "../extension/manifest.json";
+import { useTitle } from "./useTitle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,7 @@ const assistantsLink = (
 
 export function AddCars() {
   const url = useQuery(api.mcp.serverUrl);
+  useTitle("Add cars");
   return (
     <main className="px-4 pb-16 sm:px-8">
       <div className="max-w-3xl">
@@ -48,7 +50,11 @@ export function AddCars() {
             {extensionLink}.
           </span>{" "}
           Both read the listing in your own browser. New cars land in Watching; only you move them between
-          tiers.
+          tiers. On an Android phone you can also{" "}
+          <Link to="/add" hash="phone" className="text-foreground underline underline-offset-4">
+            share a listing to Pitlane
+          </Link>{" "}
+          and capture it later.
         </p>
         <p className="mt-2 max-w-prose">For now only the board's owner can add cars.</p>
 
@@ -191,6 +197,28 @@ export function AddCars() {
                 .
               </p>
             </section>
+          </Part>
+
+          {/* Between the two on phones, where it is used; last on computers. */}
+          <Part
+            id="phone"
+            title="Share from your phone"
+            intro="Installed as an app, Pitlane shows up in the phone's share sheet. A shared car already on your board opens; a new one waits at the top of the board until an assistant or the extension captures it."
+            requirement="Needs Chrome on Android. iPhones can't share to web apps, so there Pitlane is a home-screen app only."
+          >
+            <Guide id="install-app" title="Install the app">
+              <Step>Open Pitlane in Chrome on your phone.</Step>
+              <Step>
+                In Chrome's <Menu>⋮</Menu> menu, choose <Menu>Add to Home screen</Menu>, then <Menu>Install</Menu>.
+              </Step>
+              <Step>
+                On a listing, in the listing site's app or in your browser, choose <Menu>Share</Menu>, then{" "}
+                <Menu>Pitlane</Menu>.
+              </Step>
+              <Step>
+                Capture it from the board: ask {assistantsLink}, or open it on a computer with the {extensionLink}.
+              </Step>
+            </Guide>
           </Part>
         </div>
       </div>
