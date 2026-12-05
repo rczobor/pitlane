@@ -1,9 +1,20 @@
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import { api } from "../convex/_generated/api";
 import { formatDateTime } from "./format";
 import { saving } from "./SaveFailure";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
@@ -12,26 +23,73 @@ import { Separator } from "@/components/ui/separator";
 // to capture them is on the share landing; the board stays a compact list.
 export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeof api.captures.pending> }) {
   const dismiss = useMutation(api.captures.dismiss);
-  if (!pending?.length) return null;
+  // Kept while the dialog animates closed, so its text does not switch.
+  const [removing, setRemoving] = useState<Pending | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const name = (request: Pending) => request.title || `Listing ${request.externalId}`;
+  const confirm = async () => {
+    if (!removing) return;
+    setBusy(true);
+    await saving(dismiss({ requestId: removing.requestId }), "the removal");
+    setBusy(false);
+    setOpen(false);
+  };
+  // Once the row is gone, focus goes to the next Remove left (or the page), not the page top.
+  // A cancel goes back to the Remove that opened it.
+  const afterRemoval = () => {
+    if (!removing || document.querySelector(`[data-request="${removing.requestId}"]`)) return true;
+    return document.querySelector<HTMLElement>("[data-request]") ?? document.getElementById("main") ?? true;
+  };
   return (
-    <section aria-labelledby="pending-heading" className="mb-6 max-w-xl">
-      <h2 id="pending-heading" className="font-semibold">
-        {pending.length === 1 ? "1 shared car" : `${pending.length} shared cars`} waiting for capture
-      </h2>
-      <Separator className="mt-2" />
-      <ul className="divide-y">
-        {pending.map((request) => (
-          <li key={request.requestId} className="flex items-center justify-between gap-3 py-1.5">
-            <SharedListing {...request} />
-            <Button variant="outline" size="sm" onClick={() => void saving(dismiss({ requestId: request.requestId }), "the removal")}>
-              Remove<span className="sr-only"> {request.title ?? `listing ${request.externalId}`}</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {!!pending?.length && (
+        <section aria-labelledby="pending-heading" className="mb-6 max-w-xl">
+          <h2 id="pending-heading" className="font-semibold">
+            {pending.length === 1 ? "1 shared car" : `${pending.length} shared cars`} waiting for capture
+          </h2>
+          <Separator className="mt-2" />
+          <ul className="divide-y">
+            {pending.map((request) => (
+              <li key={request.requestId} className="flex items-center justify-between gap-3 py-1.5">
+                <SharedListing {...request} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-request={request.requestId}
+                  onClick={() => {
+                    setRemoving(request);
+                    setOpen(true);
+                  }}
+                >
+                  Remove<span className="sr-only"> {name(request)}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+        <AlertDialogContent finalFocus={afterRemoval}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this shared car?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removing && name(removing)} comes off your board before it is captured. Share it again to bring it back.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Keep it</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={() => void confirm()}>
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
+
+type Pending = NonNullable<FunctionReturnType<typeof api.captures.pending>>[number];
 
 // A shared listing as far as the app knows it: the share sheet's title and the link.
 export function SharedListing({
