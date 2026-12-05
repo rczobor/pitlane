@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ArrowLeft, Ban, Check, X } from "lucide-react";
+import { ArrowLeft, Ban, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { buttonVariants, Button } from "@/components/ui/button";
@@ -22,8 +22,10 @@ import {
   formatPrice,
   formatRegistration,
 } from "./format";
-import { specTone, specValueText, specVerdict } from "./KeySpecLedger";
+import { lastBoardSearch } from "./Board";
+import { InkMark, specTone, specValueText, specVerdict } from "./KeySpecLedger";
 import { NoPhoto } from "./ListingCard";
+import { PriceChange } from "./PriceChange";
 import { resizedPhoto } from "./resizedPhoto";
 import { TierSlab } from "./TierSlab";
 
@@ -37,7 +39,7 @@ export function Compare({ ids }: { ids: string[] }) {
 
   return (
     <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
-      <Link to="/" className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
+      <Link to="/" search={lastBoardSearch()} className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
         <ArrowLeft data-icon="inline-start" aria-hidden />
         Board
       </Link>
@@ -116,7 +118,8 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
       ],
     },
     {
-      title: "Car",
+      // As the listings state them, like the car page's section; the key specs hold your values.
+      title: "Listing details",
       rows: [
         { label: "First registration", cell: (c) => formatRegistration(c.specs.firstRegistration), key: (c) => c.specs.firstRegistration ?? "" },
         { label: "Mileage", cell: (c) => formatKm(c.specs.mileageKm), key: (c) => String(c.specs.mileageKm) },
@@ -128,6 +131,14 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
         { label: "Gearbox", cell: (c) => formatDrivetrain(c.specs), key: (c) => formatDrivetrain(c.specs) },
         { label: "Colour", cell: (c) => c.specs.color ?? "—", key: (c) => c.specs.color ?? "" },
         { label: "Previous owners", cell: (c) => c.specs.previousOwners ?? "—", key: (c) => String(c.specs.previousOwners) },
+        {
+          label: "VAT",
+          cell: (c) =>
+            c.price.vatDeductible
+              ? `Reclaimable${c.price.netAmount === undefined ? "" : `, ${formatPrice({ ...c.price, amount: c.price.netAmount })} net`}`
+              : "—",
+          key: (c) => `${c.price.vatDeductible === true} ${c.price.netAmount}`,
+        },
       ],
     },
     {
@@ -141,15 +152,18 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
             const spec = car.keySpecs.find((s) => s.id === def.id);
             if (!spec) return <span className="text-muted-foreground">Not tracked for this model</span>;
             if (spec.value === null) return <span className="text-muted-foreground">Unknown</span>;
+            // The cards' ledger states: filled is yours, dashed from the listing, ink fill preferred,
+            // "× No" missing. No ticks: a tick reads as "verified".
             const { hit, breaker } = specVerdict(spec, def, car.modelId);
             return (
-              <span className={cn("inline-flex items-center gap-1 px-1.5 py-0.5 font-semibold", specTone(spec, { hit }))}>
-                {breaker && <Ban className="size-3.5" aria-hidden />}
-                {hit && <Check className="size-3.5" aria-hidden />}
-                {specValueText(spec)}
-                {spec.source === "listing" && <span className="sr-only">(from the listing, not confirmed)</span>}
-                {hit && <span className="sr-only">(preferred)</span>}
-                {breaker && <span className="sr-only">(deal-breaker)</span>}
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <span className={cn("inline-flex items-center gap-0.5 px-1.5 py-0.5 font-semibold", specTone(spec, { hit }))}>
+                  {spec.kind === "check" && spec.value === "no" && <X className="size-3 shrink-0" aria-hidden />}
+                  {specValueText(spec)}
+                  {spec.source === "listing" && <span className="sr-only">(from the listing, not confirmed)</span>}
+                  {hit && <span className="sr-only">(preferred)</span>}
+                </span>
+                {breaker && <InkMark mark="breaker" />}
               </span>
             );
           },
@@ -176,12 +190,17 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
       ],
     },
     {
-      title: "Listing",
+      // Pitlane's own measures, outside the listing's details.
+      title: "Location and history",
       rows: [
-        { label: "Location", cell: (c) => c.location || "—", key: (c) => c.location ?? "" },
-        ...(board.home
-          ? [{ label: "From home", cell: (c: BoardListing) => formatDistance(board.home, c.geo) ?? "—" }]
-          : []),
+        {
+          label: "Place",
+          cell: (c) => {
+            const distance = formatDistance(board.home, c.geo);
+            return [c.location, distance && `${distance} away`].filter(Boolean).join(" · ") || "—";
+          },
+          key: (c) => c.location ?? "",
+        },
         { label: "Added", cell: (c) => `${formatDate(c.firstSeenAt)}, ${formatAge(c.firstSeenAt)}` },
         {
           label: "Last checked",
@@ -210,6 +229,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
           {g.cars.map((l) => (
             <NativeSelectOption key={l.listingId} value={l.listingId}>
               {formatPrice(l.price)} · {l.title}
+              {l.status === "removed" ? " (ad removed)" : ""}
             </NativeSelectOption>
           ))}
         </NativeSelectOptGroup>
@@ -261,7 +281,22 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                   >
                     {car.title}
                   </Link>
-                  <Button variant="ghost" size="sm" className="-ml-2.5" onClick={() => remove(car.listingId)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2.5"
+                    onClick={(event) => {
+                      const table = event.currentTarget.closest("table");
+                      const index = cars.indexOf(car);
+                      remove(car.listingId);
+                      // The pressed button goes with its column: focus the next car's Remove, or the picker.
+                      requestAnimationFrame(() => {
+                        const buttons = table?.querySelectorAll<HTMLElement>("thead button");
+                        (buttons?.[Math.min(index, buttons.length - 1)] ??
+                          document.querySelector<HTMLElement>('select[aria-label="Add a car to compare"]'))?.focus();
+                      });
+                    }}
+                  >
                     <X data-icon="inline-start" aria-hidden />
                     Remove<span className="sr-only"> {car.title} from the comparison</span>
                   </Button>
@@ -290,7 +325,8 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                   {cars.map((car) => (
                     <td
                       key={car.listingId}
-                      className={cn("border-t px-3 py-2 align-top tabular-nums", same && "text-muted-foreground")}
+                      // wrap-anywhere: a long unspaced value (a colour code) wraps inside its column.
+                      className={cn("border-t px-3 py-2 align-top tabular-nums wrap-anywhere", same && "text-muted-foreground")}
                     >
                       {row.cell(car)}
                     </td>
@@ -306,16 +342,13 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
   );
 }
 
+// The price, and its change since first seen as the car page shows it (the ink chip).
 function Price({ car }: { car: BoardListing }) {
   const change = car.price.currency === car.firstPrice.currency ? car.price.amount - car.firstPrice.amount : 0;
   return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="condensed text-2xl leading-none font-bold">{formatPrice(car.price)}</span>
-      {change !== 0 && (
-        <span className="text-xs font-semibold">
-          {change < 0 ? "Down" : "Up"} {formatPrice({ ...car.price, amount: Math.abs(change) })}
-        </span>
-      )}
+      {change !== 0 && <PriceChange change={change} price={car.firstPrice} />}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowDownUp, ChevronDown, ChevronUp, Ellipsis, Flag, ImageOff, Trash2 } from "lucide-react";
+import { ArrowDownUp, ChevronDown, ChevronUp, Columns3, Ellipsis, Flag, ImageOff, Trash2 } from "lucide-react";
 import type { SyntheticEvent } from "react";
 import { ordinal } from "./boardOrder";
 import { type BoardListing, formatPrice, type Tier, tiers } from "./format";
@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-export type CarAction = "move" | "markRemoved" | "remove";
+export type CarAction = "move" | "compare" | "markRemoved" | "remove";
 
 // A car's actions, beside its link (a link cannot hold a button). Presses stop here so they
 // never start a drag; React events from the menu's portal bubble through here too.
@@ -53,6 +53,10 @@ export function CardMenu({
           <DropdownMenuItem onClick={() => onAction("move")}>
             <ArrowDownUp aria-hidden />
             Move to…
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAction("compare")}>
+            <Columns3 aria-hidden />
+            Compare with others
           </DropdownMenuItem>
           {canMarkRemoved && listing.status !== "removed" && (
             <DropdownMenuItem onClick={() => onAction("markRemoved")}>

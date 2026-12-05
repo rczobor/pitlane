@@ -46,6 +46,7 @@ export function Board() {
     lastSearch = search;
   }, [search]);
   const wide = useWide();
+  const navigate = useNavigate();
   const move = useMoveListing();
   const [removing, setRemoving] = useState<{ car: RemovableCar; kind: CarExit } | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -109,6 +110,8 @@ export function Board() {
       if (action === "move") {
         setMoving(listing.listingId);
         setMoveOpen(true);
+      } else if (action === "compare") {
+        void navigate({ to: "/compare", search: { ids: listing.listingId } });
       } else {
         setRemoving({ car: listing, kind: action });
         setRemoveOpen(true);
