@@ -1,9 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd as KbdBase } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
@@ -24,6 +25,8 @@ type Props = {
   onDone: () => void;
   theatre: boolean;
   onTheatreToggle: () => void;
+  // The next car with key specs to check, offered once this one is done.
+  next?: { listingId: string; title: string };
 };
 
 // One spec at a time beside the photos, for checking what the listing claims (or leaves
@@ -48,6 +51,7 @@ export function CheckMode({
   onDone,
   theatre,
   onTheatreToggle,
+  next,
 }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   // The queue is fixed on entry, so confirming a spec does not reshuffle what is left.
@@ -115,6 +119,7 @@ export function CheckMode({
       advance={advance}
       back={back}
       inViewer={inViewer}
+      next={inViewer ? undefined : next}
     />
   );
   return (
@@ -155,6 +160,7 @@ function CheckStep({
   advance,
   back,
   inViewer,
+  next,
 }: {
   steps: { spec: ResolvedSpec; options: { value: string; label: string }[]; preferred: string[] }[];
   position: number;
@@ -162,6 +168,7 @@ function CheckStep({
   advance: () => void;
   back: () => void;
   inViewer: boolean;
+  next?: { listingId: string; title: string };
 }) {
   const spec = steps[position]?.spec;
   const stepRef = useRef<HTMLDivElement>(null);
@@ -225,6 +232,20 @@ function CheckStep({
               ? "Every key spec on this car is already yours."
               : "Skipped specs stay as they were; check them again any time."}
           </p>
+          {/* Straight on to the next car in check mode; replacing this entry, so Back returns
+              to where checking started rather than through every car checked. */}
+          {next && (
+            <Link
+              to="/listings/$listingId"
+              params={{ listingId: next.listingId }}
+              search={{ check: true }}
+              replace
+              className={buttonVariants({ className: "h-11 max-w-full" })}
+            >
+              <span className="truncate">Next car to check: {next.title}</span>
+              <ArrowRight data-icon="inline-end" aria-hidden />
+            </Link>
+          )}
         </div>
       )}
     </div>

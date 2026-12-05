@@ -98,6 +98,8 @@ const shareRoute = createRoute({
 const listingRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/listings/$listingId",
+  // `check` opens the car in check mode (one key spec at a time beside the photos).
+  validateSearch: (search: Record<string, unknown>): { check?: true } => (search.check === true ? { check: true } : {}),
   // Holds a click from the board until the car's data is here, but never long, so the page
   // arrives whole and its photo morphs out of the card rather than into a skeleton. The
   // prewarmed subscription stays open until ListingPage's useQuery takes it over. Opened

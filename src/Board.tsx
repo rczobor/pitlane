@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { Import, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { toCheck } from "../shared/fit";
 import { type CarAction, MoveSheet } from "./BoardActions";
@@ -19,6 +19,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/ui/toggle";
+import { useMediaQuery } from "./useMediaQuery";
+import { useTitle } from "./useTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type BoardSearch = { model?: string; check?: true; removed?: true };
@@ -28,13 +30,20 @@ let lastSearch: BoardSearch = {};
 export const lastBoardSearch = () => lastSearch;
 
 // From 640px up the board is a catalogue of photo lots; under it, a stack of photo cards.
-const wideQuery = "(min-width: 640px)";
-const subscribeWide = (listener: () => void) => {
-  const query = window.matchMedia(wideQuery);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(wideQuery).matches);
+const useWide = () => useMediaQuery("(min-width: 640px)");
+
+/**
+ * The cars a board view shows: removed ads only when asked for, one model's (or the cars
+ * without one), and only those with key specs to check. The car page steps through the same.
+ */
+export function boardView(board: BoardData, { model, check, removed }: BoardSearch) {
+  // One board for every model; picking a model shows that model's own tier list.
+  const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
+  const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
+  const ofModel = filter ? shown.filter((l) => (l.modelId ?? "none") === filter) : shown;
+  const visible = check ? ofModel.filter((l) => toCheck(l.keySpecs) > 0) : ofModel;
+  return { filter, shown, ofModel, visible };
+}
 
 export function Board() {
   const board = useQuery(api.board.get);
@@ -45,6 +54,9 @@ export function Board() {
   useEffect(() => {
     lastSearch = search;
   }, [search]);
+  // A filtered board's tab carries the name its heading shows.
+  const modelName = model === "none" ? "Cars without a model" : board?.models.find((m) => m.id === model)?.name;
+  useTitle(modelName ? (model === "none" ? modelName : `${modelName} tier list`) : check ? "Cars to check" : undefined);
   const wide = useWide();
   const navigate = useNavigate();
   const move = useMoveListing();
@@ -65,11 +77,7 @@ export function Board() {
   });
 
   if (!board || pending === undefined) return <BoardSkeleton wide={wide} />;
-  // One board for every model; picking a model shows that model's own tier list.
-  const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
-  const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
-  const ofModel = filter ? shown.filter((l) => (l.modelId ?? "none") === filter) : shown;
-  const visible = check ? ofModel.filter((l) => toCheck(l.keySpecs) > 0) : ofModel;
+  const { filter, shown, ofModel, visible } = boardView(board, search);
   const modelsById = new Map(board.models.map((m) => [m.id, m]));
   const filteredModel = filter ? modelsById.get(filter) : undefined;
   // What each card needs besides its listing. The model name is noise when the board

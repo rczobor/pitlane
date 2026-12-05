@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
-import { type Lanes, lotNumbers, moveLocally, ordinal, rankIn, stepCar } from "./boardOrder";
+import { type Lanes, lotNumbers, moveLocally, neighbours, ordinal, rankIn, stepCar } from "./boardOrder";
 
 const lanes: Lanes = { S: ["s1"], A: ["a1", "a2"], B: [], watching: ["w1"], rejected: [] };
 
@@ -72,4 +72,14 @@ test("a move shows on the board and on the car's page together, before the serve
 
   expect(queries.get("board")).toMatchObject({ listings: [{ listingId: "a1", tier: "S", rank: 5 }, { tier: "watching" }] });
   expect(queries.get("listing:a1")).toMatchObject({ tier: "S", title: "Car" });
+});
+
+test("a car's neighbours follow the board's order, and a car the view leaves out keeps its place", () => {
+  const car = (listingId: string, tier: "S" | "A" | "watching", rank: number) => ({ listingId, tier, rank });
+  const shown = [car("w1", "watching", 1), car("a2", "A", 2), car("s1", "S", 5), car("a1", "A", 1)];
+  expect(neighbours(shown, shown[3])).toMatchObject({ previous: "s1", next: "a2", index: 1, count: 4, listed: true });
+  expect(neighbours(shown, shown[2])).toMatchObject({ previous: undefined, next: "a1", first: "a1" });
+  // Just checked off the check view: still between its old neighbours, not counted as a lot.
+  const checked = car("a3", "A", 3);
+  expect(neighbours(shown, checked)).toMatchObject({ previous: "a2", next: "w1", listed: false });
 });
