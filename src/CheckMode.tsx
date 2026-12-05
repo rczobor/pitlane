@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
 import type { BoardSpecs, ResolvedSpec } from "./format";
 import { Gallery, galleryColumns } from "./Gallery";
+import { saving } from "./SaveFailure";
 import { OtherChoice, preferenceLabel } from "./SpecEditor";
 
 type Props = {
@@ -74,7 +75,7 @@ export function CheckMode({
   const back = () => setPosition((p) => Math.max(p - 1, 0));
   const pick = (value: string) => {
     if (!spec) return;
-    void setValue({ listingId, specId: spec.id, value });
+    void saving(setValue({ listingId, specId: spec.id, value }), spec.name);
     advance();
   };
 

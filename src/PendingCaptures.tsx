@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "../convex/_generated/api";
 import { formatDateTime } from "./format";
+import { saving } from "./SaveFailure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
@@ -22,7 +23,7 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
         {pending.map((request) => (
           <li key={request.requestId} className="flex items-center justify-between gap-3 py-1.5">
             <SharedListing {...request} />
-            <Button variant="outline" size="sm" onClick={() => void dismiss({ requestId: request.requestId })}>
+            <Button variant="outline" size="sm" onClick={() => void saving(dismiss({ requestId: request.requestId }), "the removal")}>
               Remove<span className="sr-only"> {request.title ?? `listing ${request.externalId}`}</span>
             </Button>
           </li>

@@ -23,6 +23,7 @@ import { Root } from "./Root";
 import { Settings } from "./Settings";
 import { Share } from "./Share";
 import { SharedCar } from "./SharedCar";
+import { SaveFailure } from "./SaveFailure";
 import { UpdatePrompt } from "./UpdatePrompt";
 import "./styles.css";
 
@@ -189,7 +190,12 @@ createRoot(document.getElementById("root")!).render(
         <TooltipProvider delay={500}>
           <RouterProvider router={router} />
         </TooltipProvider>
-        <UpdatePrompt />
+        {/* Messages at the foot of the screen, stacked. A page with a pinned bar (Settings'
+            unsaved changes) sets --pinned-bar, so they sit above it rather than over it. */}
+        <div className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--pinned-bar,0px))] z-50 mx-auto max-w-sm">
+          <SaveFailure />
+          <UpdatePrompt />
+        </div>
       </ConvexProviderWithClerk>
     </ClerkProvider>
   </StrictMode>,

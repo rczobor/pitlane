@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
 import { InkMark, specValueText, specVerdict } from "./KeySpecLedger";
 import type { BoardSpecs, KeySpecDef, ResolvedSpec } from "./format";
+import { saving } from "./SaveFailure";
 
 export const preferenceLabel = (kind: ResolvedSpec["kind"], value: string) =>
   kind === "check" ? (value === "yes" ? "Yes" : "No") : value;
@@ -52,7 +53,7 @@ export function SpecSheet({ listingId, modelId, keySpecs, board, readOnly = fals
           index={index}
           modelId={modelId}
           readOnly={readOnly}
-          onSave={(value) => void setValue({ listingId, specId: spec.id, value })}
+          onSave={(value) => void saving(setValue({ listingId, specId: spec.id, value }), `${spec.name}`)}
         />
       ))}
     </div>
@@ -283,7 +284,7 @@ export function ModelControl({
           {/* "" stands for no model: the menu's values are strings. */}
           <DropdownMenuRadioGroup
             value={name ? modelId : ""}
-            onValueChange={(value: string) => void setModel({ listingId, modelId: value || null })}
+            onValueChange={(value: string) => void saving(setModel({ listingId, modelId: value || null }), "the model")}
           >
             {board.models.map((m) => (
               <DropdownMenuRadioItem key={m.id} value={m.id} closeOnClick>

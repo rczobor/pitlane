@@ -10,6 +10,7 @@ import { Catalogue } from "./Catalogue";
 import { type BoardData, type BoardListing, checkLabel, formatDateTime, tiers } from "./format";
 import type { CardProps } from "./ListingCard";
 import { PendingCaptures } from "./PendingCaptures";
+import { saving } from "./SaveFailure";
 import { type CarExit, type RemovableCar, RemoveCarDialog } from "./RemoveCar";
 import { tierName } from "./TierSlab";
 import { Tower } from "./Tower";
@@ -94,7 +95,7 @@ export function Board() {
     const car = byId.get(id);
     const placed = rankIn(next, id, (other) => byId.get(other)?.rank);
     if (!car || !placed) return;
-    void move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank, after: followed(placed.after) });
+    void saving(move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank, after: followed(placed.after) }), "the move");
     setAnnouncement(`${carName(car)} moved to ${tierName(placed.tier)}, ${ordinal(placed.index + 1)}`);
   }
 
@@ -115,7 +116,7 @@ export function Board() {
     },
     onMove: (id, tier, rank, after) => {
       const car = byId.get(id);
-      if (car) void move({ listingId: car.listingId, tier, rank, after: followed(after) });
+      if (car) void saving(move({ listingId: car.listingId, tier, rank, after: followed(after) }), "the move");
     },
     onStep: (id, step) => {
       const next = stepCar(lanes, id, step);
