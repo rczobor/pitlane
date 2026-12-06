@@ -367,7 +367,8 @@ export function TakeLines({ listing, className }: { listing: Pick<BoardListing, 
   return (
     <span className={cn("flex flex-col gap-1.5 border-t pt-3 text-sm leading-snug", className)}>
       <span className="text-[0.6875rem] font-bold tracking-[0.07em] text-muted-foreground uppercase">Your take</span>
-      {notes && <span className="line-clamp-3 wrap-anywhere">{notes}</span>}
+      {/* Clamped: a note has no length limit and the board is a glance; the car page has it whole. */}
+      {notes && <span className="line-clamp-4 wrap-anywhere whitespace-pre-line">{notes}</span>}
       {lines.length > 0 && (
         <span role="list" className="flex flex-col gap-0.5">
           {lines.map(({ text, label, icon }, i) => (

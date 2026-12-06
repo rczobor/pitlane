@@ -66,6 +66,10 @@ export function useTierDrag({ lanes: boardLanes, byId, onMove, axis }: Pick<Tier
   const [dragLanes, setDragLanes] = useState<Lanes | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const lastOver = useRef<string | null>(null);
+  // The phone board's cards differ in height (photo cards above rows), so there the finger
+  // picks the spot: a tall card's own middle can be past a tier's first row as the finger
+  // enters the tier. The catalogue's cars are one size per section and keep using theirs.
+  const fingerY = useRef<number | null>(null);
   // Moving the car to another section reflows the board; until that settles, the old
   // measurements could bounce it straight back.
   const justMoved = useRef(false);
@@ -98,7 +102,13 @@ export function useTierDrag({ lanes: boardLanes, byId, onMove, axis }: Pick<Tier
     // Between two sections the car stays where it was heading.
     if (!isTier(lane) || !dragLanes) return lastOver.current ? [{ id: lastOver.current }] : [];
     const cars = args.droppableContainers.filter((c) => dragLanes[lane].includes(String(c.id)));
-    const hit = cars.length > 0 ? closestCenter({ ...args, droppableContainers: cars })[0]?.id : lane;
+    const { pointerCoordinates: finger } = args;
+    fingerY.current = axis === "y" && finger ? finger.y : null;
+    const collisionRect =
+      axis === "y" && finger
+        ? { top: finger.y, bottom: finger.y, left: finger.x, right: finger.x, width: 0, height: 0 }
+        : args.collisionRect;
+    const hit = cars.length > 0 ? closestCenter({ ...args, collisionRect, droppableContainers: cars })[0]?.id : lane;
     lastOver.current = String(hit ?? lane);
     return [{ id: lastOver.current }];
   };
@@ -130,7 +140,7 @@ export function useTierDrag({ lanes: boardLanes, byId, onMove, axis }: Pick<Tier
         dragged !== null &&
         (axis === "x"
           ? dragged.left + dragged.width / 2 > over.rect.left + over.rect.width / 2
-          : dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2);
+          : (fingerY.current ?? dragged.top + dragged.height / 2) > over.rect.top + over.rect.height / 2);
       const index = overIndex === -1 ? target.length : overIndex + (behind ? 1 : 0);
       justMoved.current = true;
       return placeCar(current, id, to, index);

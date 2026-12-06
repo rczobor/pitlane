@@ -157,6 +157,8 @@ function TowerCard({
     listing.modelId,
   );
   const overMileage = checks.some((c) => c.kind === "mileage" && c.status === "missed");
+  // By the car's own tier, not the section it is dragged through: its slot then keeps its
+  // size, and the board does not shift under the finger as it changes tier.
   const row = rowTier(listing.tier);
   const snow = row ? undefined : cardSnow(listing.listingId);
   const lot = (
