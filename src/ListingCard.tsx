@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Ban, ImageOff, MapPin } from "lucide-react";
+import { Ban, ImageOff, MapPin, Minus, Plus } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
@@ -36,8 +36,8 @@ export type CardProps = {
 
 /**
  * How much room a car gets. The catalogue gives cars less further down the board:
- * - feature: S, a spread with the photo beside the facts;
- * - lot: A and B (and cars shown on their own), photo over a placard;
+ * - feature: a lone S car, a spread with the photo beside the facts;
+ * - lot: several S cars, A and B (and cars shown on their own), photo over a placard;
  * - compact: Watching, a smaller lot;
  * - index: Rejected, one row with a thumbnail and its key specs on one line.
  */
@@ -176,6 +176,7 @@ export function ListingCard({
   lifted = false,
   preview = false,
   showTier = false,
+  take = false,
   subgrid = false,
   keyShortcuts,
   className,
@@ -189,6 +190,8 @@ export function ListingCard({
   lifted?: boolean;
   /** Off the board (the map), where no section says the car's tier. */
   showTier?: boolean;
+  /** Show the owner's note, pros and cons: the board does for its S cars. */
+  take?: boolean;
   /** A static rendering for the settings preview: no link, so unsaved edits are not lost. */
   preview?: boolean;
   /** A lot or compact card whose parent spans two rows of the catalogue's grid as a subgrid. */
@@ -260,6 +263,7 @@ export function ListingCard({
           </dl>
           {badges}
           {ledger}
+          {take && <TakeLines listing={listing} />}
         </div>
       </div>
     );
@@ -317,7 +321,10 @@ export function ListingCard({
             </div>
           </div>
         </div>
-        <div className={cn(compact ? "px-2.5 pt-1.5 pb-2.5" : "px-3.5 pt-2 pb-3.5", !subgrid && "mt-auto")}>{ledger}</div>
+        <div className={cn(compact ? "px-2.5 pt-1.5 pb-2.5" : "px-3.5 pt-2 pb-3.5", !subgrid && "mt-auto")}>
+          {ledger}
+          {take && <TakeLines listing={listing} className="mt-3" />}
+        </div>
       </div>
     );
   }
@@ -342,6 +349,37 @@ export function ListingCard({
     >
       {card}
     </Link>
+  );
+}
+
+/**
+ * The owner's take on a board card, to read: the note, then the pros and cons as marked lines.
+ * Nothing at all for a car with none. Spans only, as the phone board's card is one link.
+ */
+export function TakeLines({ listing, className }: { listing: Pick<BoardListing, "notes" | "pros" | "cons">; className?: string }) {
+  const { pros, cons } = listing;
+  const notes = listing.notes.trim();
+  if (!notes && pros.length === 0 && cons.length === 0) return null;
+  const lines = [
+    ...pros.map((text) => ({ text, label: "Pro", icon: <Plus className="size-3.5" aria-hidden /> })),
+    ...cons.map((text) => ({ text, label: "Con", icon: <Minus className="size-3.5" aria-hidden /> })),
+  ];
+  return (
+    <span className={cn("flex flex-col gap-1.5 border-t pt-3 text-sm leading-snug", className)}>
+      <span className="text-[0.6875rem] font-bold tracking-[0.07em] text-muted-foreground uppercase">Your take</span>
+      {notes && <span className="line-clamp-3 wrap-anywhere">{notes}</span>}
+      {lines.length > 0 && (
+        <span role="list" className="flex flex-col gap-0.5">
+          {lines.map(({ text, label, icon }, i) => (
+            <span key={i} role="listitem" className="flex items-start gap-1.5">
+              <span className="mt-0.75 shrink-0 text-muted-foreground">{icon}</span>
+              <span className="sr-only">{label}: </span>
+              <span className="min-w-0 wrap-anywhere">{text}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 

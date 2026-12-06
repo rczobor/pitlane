@@ -97,6 +97,7 @@ export function Catalogue(view: TierViewProps) {
             listing={active}
             lot={view.lots.get(active.listingId)}
             variant={variantFor(active.tier, view.lanes[active.tier].length)}
+            take={active.tier === "S"}
             {...view.cardProps(active)}
             lifted
             className="w-full"
@@ -310,6 +311,7 @@ function SortableLot({ listing, variant, view }: { listing: BoardListing; varian
         listing={listing}
         lot={view.lots.get(listing.listingId)}
         variant={variant}
+        take={listing.tier === "S"}
         {...view.cardProps(listing)}
         subgrid={subgrid}
         keyShortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
