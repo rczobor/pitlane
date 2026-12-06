@@ -1,7 +1,7 @@
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { formatDateTime } from "./format";
 import { saving } from "./SaveFailure";
@@ -26,6 +26,8 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
   // Kept while the dialog animates closed, so its text does not switch.
   const [removing, setRemoving] = useState<Pending | null>(null);
   const [open, setOpen] = useState(false);
+  // The removed row's place in the list, so focus can land on the Remove that takes it.
+  const place = useRef(0);
   const [busy, setBusy] = useState(false);
   const name = (request: Pending) => request.title || `Listing ${request.externalId}`;
   const confirm = async () => {
@@ -35,11 +37,12 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
     setBusy(false);
     setOpen(false);
   };
-  // Once the row is gone, focus goes to the next Remove left (or the page), not the page top.
-  // A cancel goes back to the Remove that opened it.
+  // Once the row is gone, focus goes to the Remove now in its place (the last one when it was
+  // last), or the page, not the page top. A cancel goes back to the Remove that opened it.
   const afterRemoval = () => {
     if (!removing || document.querySelector(`[data-request="${removing.requestId}"]`)) return true;
-    return document.querySelector<HTMLElement>("[data-request]") ?? document.getElementById("main") ?? true;
+    const removes = document.querySelectorAll<HTMLElement>("[data-request]");
+    return removes[Math.min(place.current, removes.length - 1)] ?? document.getElementById("main") ?? true;
   };
   return (
     <>
@@ -50,7 +53,7 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
           </h2>
           <Separator className="mt-2" />
           <ul className="divide-y">
-            {pending.map((request) => (
+            {pending.map((request, index) => (
               <li key={request.requestId} className="flex items-center justify-between gap-3 py-1.5">
                 <SharedListing {...request} />
                 <Button
@@ -59,6 +62,7 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
                   data-request={request.requestId}
                   onClick={() => {
                     setRemoving(request);
+                    place.current = index;
                     setOpen(true);
                   }}
                 >
