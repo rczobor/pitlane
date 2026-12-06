@@ -40,8 +40,10 @@ export const listing = query({
   },
 });
 
-// Neighbouring ranks closer than this are about to run out of precision (each move into the
-// same gap halves it), so the tier is spaced out again.
+// Each move into the same gap halves it. When two neighbours end up closer than this, or equal
+// because the midpoint rounded onto one of them (ranks start near Date.now(), where adjacent
+// floats are about 2e-4 apart), the tier is renumbered 1, 2, 3…. The car is placed by its
+// position in the lane, so the order holds either way.
 const minRankGap = 1e-6;
 
 export const move = mutation({
