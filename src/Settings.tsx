@@ -493,7 +493,7 @@ function Limits({ model, onChange }: { model: BoardModel; onChange: (patch: Crit
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
       <span className="flex items-center gap-2">
         <span className="text-muted-foreground">Budget up to €</span>
-        {field("maxPrice", "Budget", "w-28", 11, true)}
+        {field("maxPrice", "Budget", "w-28", 9, true)}
       </span>
       <span className="flex items-center gap-2">
         <span className="text-muted-foreground">Registered</span>
@@ -503,7 +503,7 @@ function Limits({ model, onChange }: { model: BoardModel; onChange: (patch: Crit
       </span>
       <span className="flex items-center gap-2">
         <span className="text-muted-foreground">Up to</span>
-        {field("maxMileageKm", "Maximum mileage in km", "w-24", 9, true)}
+        {field("maxMileageKm", "Maximum mileage in km", "w-24", 7, true)}
         <span className="text-muted-foreground">km</span>
       </span>
     </div>
@@ -511,7 +511,8 @@ function Limits({ model, onChange }: { model: BoardModel; onChange: (patch: Crit
 }
 
 // Budgets and mileages read like the rest of the app ("165,000") while the field is not being
-// edited, so a missing or extra zero shows; typing works on the bare digits.
+// edited, so a missing or extra zero shows; typing works on the bare digits, which `maxLength`
+// counts (it never trims a value set from code, so the grouped one needs no room for commas).
 const groupDigits = (value: number | undefined, grouped: boolean) =>
   value === undefined ? "" : grouped ? value.toLocaleString("en-IE") : String(value);
 
@@ -781,7 +782,8 @@ function ChoiceList({
   );
 }
 
-const rowAction = "touch-target data-disabled:pointer-events-none data-disabled:opacity-50";
+// No touch-target: the three sit 4px apart, so a 44px tap box would cover the neighbour's edge.
+const rowAction = "data-disabled:pointer-events-none data-disabled:opacity-50";
 
 function RowActions({
   name,

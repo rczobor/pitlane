@@ -40,9 +40,11 @@ export function CardMenu({
               size="icon-sm"
               aria-label={`Actions for ${listing.title}`}
               // Over a card: shown on hover or focus where there is a mouse; always on touch screens.
-              // 28px on screen, a 44px tap: on phones it is the way to move a car without a long press.
+              // 28px on screen, a 44px tap on touch screens, where it is the way to move a car
+              // without a long press. Not with a mouse: the box would reach into the card's
+              // corner while the button is still hidden.
               className={cn(
-                "touch-target",
+                "any-pointer-coarse:touch-target",
                 !shown &&
                   "shadow-sm opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 any-pointer-coarse:opacity-100",
               )}

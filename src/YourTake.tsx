@@ -42,9 +42,11 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
       },
     );
   };
-  // Flush on leaving the page, so a note typed just before navigating is not lost.
+  // Flush on leaving the page, so a note typed just before navigating is not lost. The page is
+  // gone by the time it answers, so a refusal shows as the app-wide message.
   const flush = useEffectEvent(() => {
-    if (pending.current !== null) saveNotes(pending.current);
+    const value = pending.current;
+    if (value !== null && value !== notes) void saving(setNotes({ listingId, notes: value }), "the note");
   });
   useEffect(() => () => flush(), []);
   // Closing the tab or reloading would drop a note that is not saved yet; the browser asks first.
@@ -182,8 +184,10 @@ function ItemList({
         <ul ref={listRef} aria-label={label} className="space-y-1">
           {items.map((item, i) => (
             // Keyed by position so an item's row, and its focus, survive saving an edit.
-            <li key={i} className="flex items-start gap-2 text-sm">
-              <span className="mt-1 shrink-0 text-muted-foreground">{icon}</span>
+            // On phones each row is 44px tall and its × fills that height: a tap box larger than
+            // the × would reach the next row's ×, rows being only 4px apart.
+            <li key={i} className="flex items-start gap-2 text-sm max-sm:min-h-11 max-sm:items-center">
+              <span className="mt-1 shrink-0 text-muted-foreground max-sm:mt-0">{icon}</span>
               <ItemText
                 item={item}
                 label={`${label.toLowerCase().slice(0, -1)}: ${item}`}
@@ -195,7 +199,7 @@ function ItemList({
                 size="icon-xs"
                 aria-label={`Remove ${label.toLowerCase().slice(0, -1)}: ${item}`}
                 data-remove
-                className="touch-target"
+                className="max-sm:size-11"
                 onClick={() => remove(i)}
               >
                 <X aria-hidden />
