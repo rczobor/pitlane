@@ -81,8 +81,12 @@ export function CheckMode({
   const back = () => setPosition((p) => Math.max(p - 1, 0));
   const pick = (value: string) => {
     if (!spec) return;
-    void saving(setValue({ listingId, specId: spec.id, value }), spec.name);
-    setAnswered((done) => new Set(done).add(spec.id));
+    const id = spec.id;
+    setAnswered((done) => new Set(done).add(id));
+    // A refused save takes the spec back out, so the end never counts it as set.
+    void saving(setValue({ listingId, specId: id, value }), spec.name).then((saved) => {
+      if (!saved) setAnswered((done) => new Set([...done].filter((other) => other !== id)));
+    });
     advance();
   };
 
