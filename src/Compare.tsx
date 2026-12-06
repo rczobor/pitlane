@@ -147,12 +147,23 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
     {
       title: "Key specs",
       // The ledger's fills, named once: unlike a card's ledger, the cells here carry no labels.
+      // Swatches and plain text, so the key never looks like chips to tap. The ink fill marks
+      // a value that is yours and preferred; a preferred value from the listing stays dashed.
       // Hidden from screen readers, whose cells say "preferred" or "from the listing" themselves.
       note: (
-        <span aria-hidden className="flex flex-wrap gap-1.5 text-xs font-semibold">
-          <span className={cn("px-1.5 py-0.5", specTone({ value: "", source: "you" }, { hit: true }))}>Preferred</span>
-          <span className={cn("px-1.5 py-0.5", specTone({ value: "", source: "you" }, { hit: false }))}>Yours</span>
-          <span className={cn("px-1.5 py-0.5", specTone({ value: "", source: "listing" }, { hit: false }))}>From the listing</span>
+        <span aria-hidden className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {(
+            [
+              ["Yours, preferred", "you", true],
+              ["Yours", "you", false],
+              ["From the listing", "listing", false],
+            ] as const
+          ).map(([label, source, hit]) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-3", specTone({ value: "", source }, { hit }))} />
+              {label}
+            </span>
+          ))}
         </span>
       ),
       // Only specs that apply to at least one of the cars.
