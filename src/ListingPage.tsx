@@ -12,7 +12,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
-import { lazy, type ReactNode, Suspense, useId, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useCallback, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../convex/_generated/api";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -151,6 +152,25 @@ function CarSteps({ board, listingId }: { board: BoardData | null; listingId: st
   );
 }
 
+// The car page's parts, which each layout places in its own order (see Slot).
+const carParts = [
+  "gallery",
+  "driver",
+  "numbers",
+  "takeReadout",
+  "offBoard",
+  "keySpecs",
+  "fit",
+  "listingDetails",
+  "history",
+  "options",
+  "description",
+  "yourTake",
+  "location",
+  "share",
+] as const;
+type CarPart = (typeof carParts)[number];
+
 // The car's page. The owner's (`onLeaving` set) edits it; a shared link's is read-only: no
 // tier, model or key-spec controls, the notes as text, and no way off the board.
 export function CarView({
@@ -183,6 +203,12 @@ export function CarView({
   // Below lg the page is one column in task order; from lg up, two columns. Each gets its own
   // source order, so screen readers and Tab follow what the screen shows.
   const wide = useMediaQuery("(min-width: 1024px)");
+  // Each part renders once, into a node of its own that the layout for the current width
+  // adopts (see Slot). Crossing 1024px, as a tablet turning does, then moves the parts instead
+  // of rebuilding them: an open photo, an open editor and half-typed text survive.
+  const [nodes] = useState(() =>
+    Object.fromEntries(carParts.map((part) => [part, Object.assign(document.createElement("div"), { className: "contents" })])),
+  );
 
   const { details, seller } = listing;
   const removed = listing.status === "removed";
@@ -486,6 +512,23 @@ export function CarView({
       <ShareCar listingId={listing.listingId} />
     </Section>
   );
+  const parts = {
+    gallery,
+    driver,
+    numbers,
+    takeReadout,
+    offBoard,
+    keySpecs,
+    fit,
+    listingDetails,
+    history,
+    options,
+    description,
+    yourTake,
+    location,
+    share,
+  } satisfies Record<CarPart, ReactNode>;
+  const place = (part: CarPart) => (parts[part] ? <Slot key={part} node={nodes[part]} /> : null);
 
   return (
     <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
@@ -501,23 +544,23 @@ export function CarView({
         // are checked against them), your take, options and description in the left column.
         <div className={cn("mt-2 grid items-start gap-x-11", galleryColumns(theatre && listing.photos.length > 0))}>
           <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-7">
-            {driver}
-            {numbers}
-            {takeReadout}
-            {removed && offBoard}
-            {fit}
-            {listingDetails}
-            {history}
-            {location}
-            {share}
-            {!removed && offBoard}
+            {place("driver")}
+            {place("numbers")}
+            {place("takeReadout")}
+            {removed && place("offBoard")}
+            {place("fit")}
+            {place("listingDetails")}
+            {place("history")}
+            {place("location")}
+            {place("share")}
+            {!removed && place("offBoard")}
           </div>
           <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-8">
-            {gallery}
-            {keySpecs}
-            {yourTake}
-            {options}
-            {description}
+            {place("gallery")}
+            {place("keySpecs")}
+            {place("yourTake")}
+            {place("options")}
+            {place("description")}
           </div>
         </div>
       ) : (
@@ -525,25 +568,38 @@ export function CarView({
         // fits, listing details, price history, options, description, your take, location,
         // then off the board (a removed ad's right after the price: it is all that is left).
         <div className="mt-2 flex flex-col gap-7">
-          {gallery}
-          {driver}
-          {numbers}
-          {takeReadout}
-          {removed && offBoard}
-          {keySpecs}
-          {fit}
-          {listingDetails}
-          {history}
-          {options}
-          {description}
-          {yourTake}
-          {location}
-          {share}
-          {!removed && offBoard}
+          {place("gallery")}
+          {place("driver")}
+          {place("numbers")}
+          {place("takeReadout")}
+          {removed && place("offBoard")}
+          {place("keySpecs")}
+          {place("fit")}
+          {place("listingDetails")}
+          {place("history")}
+          {place("options")}
+          {place("description")}
+          {place("yourTake")}
+          {place("location")}
+          {place("share")}
+          {!removed && place("offBoard")}
         </div>
       )}
+      {Object.entries(parts).map(([part, content]) => (content ? createPortal(content, nodes[part], part) : null))}
     </main>
   );
+}
+
+// Where a car-page part shows at the current width: adopts the part's node, which stays
+// mounted (through a portal) while layouts come and go. Moving it drops focus, nothing else.
+function Slot({ node }: { node: HTMLElement }) {
+  const adopt = useCallback(
+    (slot: HTMLDivElement | null) => {
+      if (slot && node.parentNode !== slot) slot.appendChild(node);
+    },
+    [node],
+  );
+  return <div ref={adopt} className="contents" />;
 }
 
 // A car-page section: heading (with an optional muted note and an action at its end), a
