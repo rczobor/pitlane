@@ -244,7 +244,9 @@ function CarMap({
 
   useEffect(() => {
     for (const [key, element] of markers.current) {
-      element.toggleAttribute("data-selected", key === selectedKey);
+      // "true" or "false", not a bare attribute: shadcn's data-selected variant (the ring)
+      // matches only data-selected="true".
+      element.setAttribute("data-selected", String(key === selectedKey));
     }
   }, [map, places, selectedKey]);
 
