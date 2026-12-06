@@ -114,7 +114,7 @@ function CarSteps({ board, listingId }: { board: BoardData | null; listingId: st
   const { previous, next, index, count, listed } = neighbours(visible, current);
   if (!previous && !next) return null;
   const name = (id: string) => board.listings.find((l) => l.listingId === id)?.title ?? "car";
-  const arrow = "size-10 rounded-lg";
+  const arrow = "size-11 rounded-lg";
   const step = (id: string | undefined, label: string, icon: ReactNode) =>
     id ? (
       <Link
