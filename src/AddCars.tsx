@@ -205,7 +205,7 @@ export function AddCars() {
           <Part
             id="phone"
             title="Share from your phone"
-            intro="Installed as an app, Pitlane shows up in the phone's share sheet. A shared car already on your board opens; a new one waits at the top of the board until an assistant or the extension captures it."
+            intro="Installed as an app, Pitlane shows up in the phone's share sheet. A shared car already on your board opens; a new one, once you save it, waits at the top of the board until an assistant or the extension captures it."
             requirement="Needs Chrome on Android. iPhones can't share to web apps, so there Pitlane is a home-screen app only."
           >
             <Guide id="install-app" title="Install the app">
@@ -215,7 +215,7 @@ export function AddCars() {
               </Step>
               <Step>
                 On a listing, in the listing site's app or in your browser, choose <Menu>Share</Menu>, then{" "}
-                <Menu>Pitlane</Menu>.
+                <Menu>Pitlane</Menu>, then <Menu>Save for capture</Menu>.
               </Step>
               <Step>
                 Capture it from the board: ask {assistantsLink}, or open it on a computer with the {extensionLink}.
