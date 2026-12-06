@@ -205,7 +205,7 @@ export function CarView({
   const wide = useMediaQuery("(min-width: 1024px)");
   // Each part renders once, into a node of its own that the layout for the current width
   // adopts (see Slot). Crossing 1024px, as a tablet turning does, then moves the parts instead
-  // of rebuilding them: an open photo, an open editor and half-typed text survive.
+  // of rebuilding them: an open photo, an open key-spec editor and half-typed text survive.
   const [nodes] = useState(() =>
     Object.fromEntries(carParts.map((part) => [part, Object.assign(document.createElement("div"), { className: "contents" })])),
   );
@@ -591,7 +591,8 @@ export function CarView({
 }
 
 // Where a car-page part shows at the current width: adopts the part's node, which stays
-// mounted (through a portal) while layouts come and go. Moving it drops focus, nothing else.
+// mounted (through a portal) while layouts come and go. Moving it drops focus, so a pro or
+// con being edited saves and closes, as on any blur; nothing else is lost.
 function Slot({ node }: { node: HTMLElement }) {
   const adopt = useCallback(
     (slot: HTMLDivElement | null) => {
