@@ -1,8 +1,10 @@
 import { convexTest, type TestConvex } from "convex-test";
+import type { Infer } from "convex/values";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules, seedOwner } from "./test.setup";
+import type { keySpec } from "./validators";
 import { listingSite } from "../shared/sources";
 
 const car = {
@@ -277,6 +279,28 @@ test("a new choice is added to the spec's list", async () => {
   await expect(me.mutation(api.board.setSpecValue, { listingId, specId: "pdls", value: "maybe" })).rejects.toThrow(
     /yes or no/,
   );
+});
+
+test("a value the spec no longer takes stops counting, and comes back when the spec takes it again", async () => {
+  const { me, listingId, specsOf } = await setupWithSpecs([]);
+  await me.mutation(api.board.setSpecValue, { listingId, specId: "pdls", value: "yes" });
+  await me.mutation(api.board.setSpecValue, { listingId, specId: "seats", value: "918 buckets" });
+  const save = (pdls: Infer<typeof keySpec>, seats: Infer<typeof keySpec>) =>
+    me.mutation(api.board.saveSettings, { models, keySpecs: [pdls, seats, keySpecs[2]] });
+
+  // PDLS+ turned into a choice, and the buckets taken off the seat list: neither value fits.
+  await save({ ...keySpecs[0], kind: "choice", choices: ["Static", "Matrix"] }, { ...keySpecs[1], choices: ["Sport seats Plus"] });
+  expect(await specsOf()).toEqual([
+    { id: "pdls", name: "PDLS+", kind: "choice", value: null, source: null },
+    { id: "seats", name: "Seats", kind: "choice", value: null, source: null },
+  ]);
+
+  // Undone, the confirmed values are back.
+  await save(keySpecs[0], keySpecs[1]);
+  expect((await specsOf()).map((s) => [s.value, s.source])).toEqual([
+    ["yes", "you"],
+    ["918 buckets", "you"],
+  ]);
 });
 
 test("settings reject duplicate ids and drop links to deleted models", async () => {

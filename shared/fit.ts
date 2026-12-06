@@ -20,6 +20,14 @@ export type Check =
 const applies = (p: Preference, modelId: string | null) =>
   p.models.length === 0 || (modelId !== null && p.models.includes(modelId));
 
+/**
+ * Whether a key spec takes this value: yes or no for a check, one of its choices for a
+ * choice. A value it no longer takes (the spec changed type, the choice was removed) does not
+ * count; it is kept, so restoring the type or the choice brings it back.
+ */
+export const takesValue = (spec: { kind: "check" | "choice"; choices: string[] }, value: string) =>
+  spec.kind === "check" ? value === "yes" || value === "no" : spec.choices.includes(value);
+
 /** The values the user wants for a spec on this model; empty when there is no preference. */
 export function preferredFor(def: SpecDef | undefined, modelId: string | null) {
   return (def?.preferred ?? []).filter((p) => !p.avoid && applies(p, modelId)).map((p) => p.value);

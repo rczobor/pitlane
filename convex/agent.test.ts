@@ -314,3 +314,98 @@ test("re-checks are due a day after the last check, and a failure waits before r
   expect((await call("get_listing", { listingId: saved.listingId })).body.failureReason).toBeUndefined();
   expect((await call("list_due_rechecks")).body.due).toEqual([]);
 });
+
+test("pages that keep failing never crowd out the rest of the due list", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-01T08:00:00Z"));
+  const { call } = await setup();
+  const urlOf = (n: number) => listingSite.canonicalUrl(String(10000000000100 + n));
+  for (let n = 0; n < 10; n++) await call("save_listing", listing({ url: urlOf(n) }));
+  vi.setSystemTime(new Date("2026-03-01T10:00:00Z"));
+  for (const n of [10, 11]) await call("save_listing", listing({ url: urlOf(n) }));
+
+  // The first ten fail their re-check; by the afternoon every car is due again.
+  vi.setSystemTime(new Date("2026-03-02T09:00:00Z"));
+  for (let n = 0; n < 10; n++) await call("report_check_failed", { url: urlOf(n), reason: "blocked" });
+  vi.setSystemTime(new Date("2026-03-02T16:00:00Z"));
+
+  // The failing ten were checked fine earliest, but tried most recently: the other two come first.
+  const due = (await call("list_due_rechecks")).body.due as { url: string }[];
+  expect(due).toHaveLength(10);
+  expect(due.slice(0, 2).map((d) => d.url).sort()).toEqual([urlOf(10), urlOf(11)]);
+});
+
+test("a page that keeps failing waits as long as it has been failing, up to a week", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-01T08:00:00Z"));
+  const { call } = await setup();
+  const { body: saved } = await call("save_listing", listing());
+  const dueUrls = async () => (await call("list_due_rechecks")).body.due.map((d: { listingId: string }) => d.listingId);
+  const day = 86_400_000;
+
+  // First failed on 2 March and still failing three days later: it waits three more.
+  vi.setSystemTime(new Date("2026-03-02T09:00:00Z"));
+  await call("report_check_failed", { url });
+  vi.setSystemTime(new Date("2026-03-05T09:00:00Z"));
+  const { retryAfter } = (await call("report_check_failed", { url })).body;
+  expect(retryAfter).toBe(Date.now() + 3 * day);
+  vi.setSystemTime(retryAfter - 1);
+  expect(await dueUrls()).toEqual([]);
+  vi.setSystemTime(retryAfter);
+  expect(await dueUrls()).toEqual([saved.listingId]);
+
+  // A month on, it is still tried weekly.
+  vi.setSystemTime(new Date("2026-04-01T09:00:00Z"));
+  expect((await call("report_check_failed", { url })).body.retryAfter).toBe(Date.now() + 7 * day);
+});
+
+test("a first failure waits six hours, however overdue the re-check was", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-01T08:00:00Z"));
+  const { call } = await setup();
+  await call("save_listing", listing());
+  vi.setSystemTime(new Date("2026-03-10T08:00:00Z"));
+  expect((await call("report_check_failed", { url })).body.retryAfter).toBe(Date.now() + 6 * 3_600_000);
+});
+
+test("a capture without the seller's country keeps the saved one while the location is unchanged", async () => {
+  const { t, call } = await setup();
+  const web = t.withIdentity({ subject: "owner" });
+  // An agent copies the location as the page renders it, here with a non-breaking space.
+  const seller = { type: "dealer", location: "10115\u00a0Berlin", country: "DE" };
+  const { body } = await call("save_listing", listing({ seller }));
+  await t.mutation(internal.geo.settle, { listingId: body.listingId, location: seller.location, country: "DE", geo: { lat: 52.53, lng: 13.38 } });
+
+  // The extension has no country field and tidies whitespace, so its re-check of the same
+  // page leaves the country out and spells the place with a plain space.
+  const withoutCountry = { type: "dealer", location: "10115 Berlin" };
+  const recheck = await web.action(api.extension.save, { snapshot: { status: "available", ...listing({ seller: withoutCountry }) } });
+  expect(recheck).toMatchObject({ status: 200, body: { changed: false } });
+  const stored = await t.run((ctx) => ctx.db.get("listings", body.listingId));
+  expect(stored).toMatchObject({ current: { seller }, geo: { lat: 52.53, lng: 13.38 } });
+  expect(stored!.geoPending).toBeUndefined();
+
+  // A seller who moved may be in another country, so the saved one goes with the old place.
+  const moved = await call("save_listing", listing({ seller: { ...withoutCountry, location: "1010 Wien" } }));
+  expect(moved.body).toMatchObject({ changed: true });
+  expect((await call("get_listing", { listingId: body.listingId })).body.seller.country).toBeUndefined();
+});
+
+test("agents never read the user's notes, pros or cons", async () => {
+  const { t, call } = await setup();
+  const { body } = await call("save_listing", listing());
+  await t.withIdentity({ subject: "owner" }).mutation(api.board.setNotes, {
+    listingId: body.listingId,
+    notes: "The most I would pay is 22k",
+    pros: ["One owner"],
+    cons: ["Seller seems in a hurry"],
+  });
+  const [listed] = (await call("list_listings")).body.listings;
+  const detail = (await call("get_listing", { listingId: body.listingId })).body;
+  for (const car of [listed, detail]) {
+    expect(car).toMatchObject({ title: "BMW 320d Touring M Sport" });
+    expect(car).not.toHaveProperty("notes");
+    expect(car).not.toHaveProperty("pros");
+    expect(car).not.toHaveProperty("cons");
+  }
+});

@@ -48,12 +48,24 @@ export const save = internalMutation({
 
     // A capture without a translation (the extension, or an agent that skipped it) keeps the
     // one already saved, as long as the description it translates is unchanged.
-    const kept =
+    const before = existing?.current;
+    const keptTranslation =
       !captured.descriptionTranslation &&
-      existing &&
-      squash(existing.current.description ?? "") === squash(captured.description ?? "") &&
-      existing.current.descriptionTranslation;
-    const data = kept ? { ...captured, descriptionTranslation: kept } : captured;
+      before &&
+      squash(before.description ?? "") === squash(captured.description ?? "") &&
+      before.descriptionTranslation;
+    // The same place keeps its saved spelling, since whitespace carries no meaning, and its
+    // saved country when the capture has none (the extension never reads it). Either would
+    // otherwise count as a change and look the seller up again.
+    const seller =
+      before && squash(before.seller.location ?? "") === squash(captured.seller.location ?? "")
+        ? {
+            ...captured.seller,
+            ...(before.seller.location && { location: before.seller.location }),
+            ...(!captured.seller.country && before.seller.country && { country: before.seller.country }),
+          }
+        : captured.seller;
+    const data = { ...captured, ...(keptTranslation && { descriptionTranslation: keptTranslation }), seller };
 
     let listingId: Id<"listings">;
     let changed = true;
@@ -71,6 +83,7 @@ export const save = internalMutation({
         lastCheckedAt: now,
         removedAt: undefined,
         lastFailedCheckAt: undefined,
+        failingSince: undefined,
         failureReason: undefined,
         ...(changed && { lastChangedAt: now }),
         ...locateUpdate(existing, data.seller),
@@ -107,6 +120,22 @@ export const save = internalMutation({
 // load on the listing site to roughly one page view per car per day.
 export const recheckEveryMs = 24 * 60 * 60 * 1000;
 export const retryFailedAfterMs = 6 * 60 * 60 * 1000;
+const retryFailedAtLeastEveryMs = 7 * 24 * 60 * 60 * 1000;
+
+type CheckTimes = Pick<Doc<"listings">, "lastCheckedAt" | "lastFailedCheckAt" | "failingSince">;
+
+// A day after the last check. A failed check holds the listing back for as long as its page
+// has been failing, between six hours and a week: a page that keeps failing is tried less and
+// less often, but never given up on.
+export function dueAt({ lastCheckedAt, lastFailedCheckAt, failingSince }: CheckTimes) {
+  const due = lastCheckedAt + recheckEveryMs;
+  if (lastFailedCheckAt === undefined) return due;
+  const failingFor = lastFailedCheckAt - (failingSince ?? lastFailedCheckAt);
+  const wait = Math.min(Math.max(failingFor, retryFailedAfterMs), retryFailedAtLeastEveryMs);
+  return Math.max(due, lastFailedCheckAt + wait);
+}
+
+const lastTried = ({ lastCheckedAt, lastFailedCheckAt }: CheckTimes) => Math.max(lastCheckedAt, lastFailedCheckAt ?? 0);
 
 // A re-check that could not read the page (blocked, timed out). Recorded so it is retried
 // later, and never taken to mean the ad is gone.
@@ -115,8 +144,12 @@ export const markFailed = internalMutation({
   handler: async (ctx, { boardId, url, reason }) => {
     const listing = await onBoard(ctx, boardId, url);
     const now = Date.now();
-    await ctx.db.patch("listings", listing._id, { lastFailedCheckAt: now, failureReason: reason?.trim().slice(0, 200) || undefined });
-    return { listingId: listing._id, retryAfter: now + retryFailedAfterMs };
+    // The first failure since the last good check starts the streak; listings that failed before
+    // `failingSince` existed count from their last failure.
+    const failingSince = listing.lastFailedCheckAt === undefined ? now : (listing.failingSince ?? listing.lastFailedCheckAt);
+    const times = { lastCheckedAt: listing.lastCheckedAt, lastFailedCheckAt: now, failingSince };
+    await ctx.db.patch("listings", listing._id, { ...times, failureReason: reason?.trim().slice(0, 200) || undefined });
+    return { listingId: listing._id, retryAfter: dueAt(times) };
   },
 });
 
@@ -132,12 +165,11 @@ export async function dueListings(ctx: QueryCtx, boardId: Id<"boards">, now: num
     .collect();
   const listings = await Promise.all(items.map((item) => ctx.db.get("listings", item.listingId)));
   return listings
-    .filter((l) => l !== null && l.status === "available")
-    .filter((l) => now - l!.lastCheckedAt >= recheckEveryMs)
-    .filter((l) => !l!.lastFailedCheckAt || now - l!.lastFailedCheckAt >= retryFailedAfterMs)
-    .sort((a, b) => a!.lastCheckedAt - b!.lastCheckedAt)
+    .filter((l): l is Doc<"listings"> => l !== null && l.status === "available" && now >= dueAt(l))
+    // Least recently tried first, so pages that keep failing never crowd out the rest.
+    .sort((a, b) => lastTried(a) - lastTried(b))
     .slice(0, 10)
-    .map((l) => ({ listingId: l!._id, url: l!.url, title: l!.current.title, lastCheckedAt: l!.lastCheckedAt }));
+    .map((l) => ({ listingId: l._id, url: l.url, title: l.current.title, lastCheckedAt: l.lastCheckedAt }));
 }
 
 // The listing at this URL as last captured, or null when it is not on the board.

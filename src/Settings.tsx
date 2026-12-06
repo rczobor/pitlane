@@ -20,7 +20,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import type { Criteria, Preference } from "../shared/fit";
+import { type Criteria, type Preference, takesValue } from "../shared/fit";
 import { type BoardData, type BoardListing, type BoardModel, type KeySpecDef, type ResolvedSpec } from "./format";
 import { ListingCard } from "./ListingCard";
 import { preferenceLabel } from "./SpecEditor";
@@ -465,12 +465,13 @@ function Preview({ board, specs, models }: { board: BoardData; specs: DraftSpec[
 }
 
 // The car's key specs under the draft settings. Values come from the saved board, so a
-// spec that is new or newly in scope shows as unknown until saved.
+// spec that is new or newly in scope shows as unknown until saved, and so does a value the
+// draft no longer takes (a changed type, a removed choice).
 function draftSpecsFor(listing: BoardListing, specs: DraftSpec[]): ResolvedSpec[] {
   return specs
     .filter((s) => s.models.length === 0 || (listing.modelId !== null && s.models.includes(listing.modelId)))
     .map((s) => {
-      const saved = listing.keySpecs.find((k) => k.id === s.id);
+      const saved = listing.keySpecs.find((k) => k.id === s.id && k.value !== null && takesValue(s, k.value));
       return { id: s.id, name: s.name || "Untitled", kind: s.kind, value: saved?.value ?? null, source: saved?.source ?? null };
     });
 }
