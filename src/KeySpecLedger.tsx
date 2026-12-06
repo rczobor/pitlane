@@ -65,7 +65,7 @@ export const specValueText = (spec: ResolvedSpec) =>
  * The cell states shared by card ledgers and the comparison table. A deal-breaker keeps its
  * state and takes an InkMark: red is kept for deleting.
  */
-export const specTone = (spec: ResolvedSpec, { hit }: { hit: boolean }) =>
+export const specTone = (spec: Pick<ResolvedSpec, "value" | "source">, { hit }: { hit: boolean }) =>
   cn(
     "rounded-sm border border-transparent",
     spec.value !== null && spec.source === "you" && "bg-secondary/60 dark:bg-secondary",
