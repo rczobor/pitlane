@@ -46,7 +46,8 @@ export const stop = mutation({
 // The shared car for anyone holding the link, signed in or not: the car page's data, notes
 // included. Of the board it sends only this car's model and the key specs and preferences
 // that apply to it, so other models' budgets stay private. The owner's home stays private
-// too: only the car's distance from it goes out, in whole km, as the page shows it.
+// too: only the car's distance from it goes out, rounded to 20 km. Exact distances from a few
+// shared cars, whose sellers' places are on their pages, would pin the home down.
 export const car = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -75,7 +76,7 @@ export const car = query({
             .map((p) => ({ ...p, models: thisModel(p.models) })),
         }),
       })),
-      distanceKm: home && car.geo ? Math.round(distanceKm(home, car.geo)) : null,
+      distanceKm: home && car.geo ? Math.round(distanceKm(home, car.geo) / 20) * 20 : null,
     };
   },
 });

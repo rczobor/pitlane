@@ -1,7 +1,7 @@
 import { Link, Navigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { Import, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { findListingUrl } from "./sharedText";
@@ -13,38 +13,51 @@ import { Button, buttonVariants } from "@/components/ui/button";
 const capturePrompt = "Capture my shared listings in Pitlane.";
 
 type Shared = { title?: string; text?: string; url?: string };
-type State = { kind: "saving" } | { kind: "queued" } | { kind: "open"; listingId: Id<"listings"> } | { kind: "failed" };
+type State =
+  | { kind: "confirm" }
+  | { kind: "saving" }
+  | { kind: "queued" }
+  | { kind: "open"; listingId: Id<"listings"> }
+  | { kind: "failed" };
 
 // Where the installed app's share target lands (see the manifest in vite.config.ts). A car
-// already on the board opens; a new one waits on the board until it is captured, since the
-// app never opens listing pages itself.
+// already on the board opens; a new one is saved to wait on the board until it is captured,
+// since the app never opens listing pages itself.
 export function Share({ title, text, url }: Shared) {
   const listing = findListingUrl(url, text, title);
   // Browsers send the page title; some apps send the link there instead.
   const label = title?.replace(/https?:\/\/\S+/g, "").trim() || undefined;
   const share = useMutation(api.captures.share);
-  // A first sign-in sets the board up after this page renders; sharing waits for it.
-  const ready = !!useQuery(api.board.get);
-  const [state, setState] = useState<State>({ kind: "saving" });
-
   const listingUrl = listing?.canonicalUrl;
-  useEffect(() => {
-    if (!listingUrl || !ready) return;
+  // Any site can link here, so opening the page saves nothing: a new car waits for a tap. Null
+  // until a first sign-in has set the board up, which happens after this page renders.
+  const found = useQuery(api.captures.find, listingUrl ? { url: listingUrl } : "skip");
+  const [state, setState] = useState<State>({ kind: "confirm" });
+
+  const save = () => {
+    if (!listingUrl) return;
+    setState({ kind: "saving" });
     share({ url: listingUrl, title: label }).then(
       ({ listingId }) => setState(listingId ? { kind: "open", listingId } : { kind: "queued" }),
       () => setState({ kind: "failed" }),
     );
-  }, [listingUrl, label, ready, share]);
+  };
 
-  if (state.kind === "open") return <Navigate to="/listings/$listingId" params={{ listingId: state.listingId }} replace />;
+  const opens = found?.listingId ?? (state.kind === "open" ? state.listingId : null);
+  if (opens) return <Navigate to="/listings/$listingId" params={{ listingId: opens }} replace />;
 
+  const checking = !!listing && !found;
   const heading = !listing
     ? "Not a listing link"
-    : state.kind === "queued"
-      ? "Saved for capture"
-      : state.kind === "failed"
-        ? "Not saved"
-        : "Saving…";
+    : checking
+      ? "Checking…"
+      : state.kind === "queued"
+        ? "Saved for capture"
+        : state.kind === "failed"
+          ? "Not saved"
+          : state.kind === "saving"
+            ? "Saving…"
+            : "Not on your board yet";
   return (
     <main className="px-4 pt-4 pb-16 sm:px-8">
       <div className="max-w-prose space-y-4">
@@ -59,13 +72,24 @@ export function Share({ title, text, url }: Shared) {
               </figure>
             )}
           </>
-        ) : state.kind === "failed" ? (
-          <Alert variant="destructive">
-            <AlertDescription>The listing couldn't be saved for capture. Share it again to retry.</AlertDescription>
-          </Alert>
         ) : (
           <>
+            {state.kind === "failed" && (
+              <Alert variant="destructive">
+                <AlertDescription>The listing couldn't be saved for capture. Try again.</AlertDescription>
+              </Alert>
+            )}
             <SharedListing url={listing.canonicalUrl} externalId={listing.externalId} title={label} />
+            {!checking && (state.kind === "confirm" || state.kind === "saving" || state.kind === "failed") && (
+              <>
+                <p>It waits at the top of your board until it is captured, then joins Watching.</p>
+                <div>
+                  <Button size="lg" onClick={save} disabled={state.kind === "saving"}>
+                    Save for capture
+                  </Button>
+                </div>
+              </>
+            )}
             {state.kind === "queued" && (
               <>
                 <p>It waits at the top of your board. Once captured, it joins Watching.</p>
@@ -89,7 +113,7 @@ export function Share({ title, text, url }: Shared) {
             )}
           </>
         )}
-        {(!listing || state.kind !== "saving") && (
+        {(!listing || (!checking && state.kind !== "saving")) && (
           <Link to="/" className={buttonVariants({ variant: listing ? "outline" : "default", size: "lg" })}>
             Open board
           </Link>

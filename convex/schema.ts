@@ -36,6 +36,11 @@ export default defineSchema({
     // until it has been looked up. `geoPending` queues the lookup (convex/geo.ts).
     geo: v.optional(v.union(point, v.null())),
     geoPending: v.optional(v.literal(true)),
+    // What a board card shows without reading the listing's history and photos: the first
+    // price seen, and the first stored photo (null: none yet). Unset on listings saved
+    // before these existed, until their next save.
+    firstPrice: v.optional(listingDataValidator.fields.price),
+    cover: v.optional(v.union(v.id("_storage"), v.null())),
   })
     .index("by_source_external", ["source", "externalId"])
     .index("by_geo_pending", ["geoPending"]),
@@ -56,9 +61,13 @@ export default defineSchema({
     status: v.union(v.literal("pending"), v.literal("stored"), v.literal("failed")),
     storageId: v.optional(v.id("_storage")),
     error: v.optional(v.string()),
+    // When it was last handed to a download job; a job that died leaves it pending.
+    queuedAt: v.optional(v.number()),
+    // No longer in the ad's latest capture: kept, but not shown (convex/photos.ts).
+    retired: v.optional(v.boolean()),
   })
     .index("by_listing", ["listingId", "position"])
-    .index("by_listing_source", ["listingId", "sourceUrl"]),
+    .index("by_status", ["status", "queuedAt"]),
 
   // A listing's place on a board: the user's decision, never set by agents.
   boardItems: defineTable({
@@ -89,6 +98,14 @@ export default defineSchema({
   })
     .index("by_token", ["token"])
     .index("by_board_listing", ["boardId", "listingId"]),
+
+  // Cars the user deleted from a board. Agents may not add one back unless the user shares
+  // it again; the extension, where the user presses Save, may (see listings.save).
+  deletedCars: defineTable({
+    boardId: v.id("boards"),
+    source: v.string(),
+    externalId: v.string(),
+  }).index("by_board_source_external", ["boardId", "source", "externalId"]),
 
   // Listings the user shared to the app, e.g. from a phone's share sheet, that are not on
   // the board yet. The app never opens them itself: an agent or the extension captures

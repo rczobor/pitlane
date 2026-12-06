@@ -21,7 +21,8 @@ test("a moved car is ranked between its new neighbours", () => {
   const moved = stepCar(lanes, "w1", { by: "tier", delta: -1 })!;
   expect(moved.B).toEqual(["w1"]);
   const placed = stepCar(lanes, "a2", { by: "place", delta: -1 })!;
-  expect(rankIn(placed, "a2", (id) => ranks[id])).toEqual({ tier: "A", index: 0, rank: 9 });
+  expect(rankIn(placed, "a2", (id) => ranks[id])).toEqual({ tier: "A", index: 0, after: null, rank: 9 });
+  expect(rankIn(stepCar(placed, "a2", { by: "place", delta: 1 })!, "a2", (id) => ranks[id])).toMatchObject({ after: "a1" });
   expect(rankIn(stepCar(lanes, "w1", { by: "place", delta: -1, cross: true })!, "w1", (id) => ranks[id])).toMatchObject({
     tier: "B",
     rank: expect.any(Number),

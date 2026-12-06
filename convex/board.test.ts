@@ -86,6 +86,62 @@ test("moves a car between tiers and orders by rank", async () => {
   );
 });
 
+// Cars added one second apart, as ranks start out from the time they were added.
+async function lane(t: TestConvex<typeof schema>, count: number) {
+  const boardId = (await t.run((ctx) => ctx.db.query("boards").first()))!._id;
+  const ids = [];
+  for (let i = 0; i < count; i++) {
+    const { listingId } = await t.mutation(internal.listings.save, {
+      boardId,
+      capturedBy: "test",
+      url: listingSite.canonicalUrl(`1000000000010${i}`),
+      data: car,
+    });
+    await t.run(async (ctx) => {
+      const item = await ctx.db.query("boardItems").withIndex("by_listing", (q) => q.eq("listingId", listingId)).unique();
+      await ctx.db.patch("boardItems", item!._id, { tier: "S", rank: 1_765_000_000_000 + i * 1000 });
+    });
+    ids.push(listingId);
+  }
+  return ids;
+}
+
+const order = async (me: Awaited<ReturnType<typeof signIn>>) =>
+  (await me.query(api.board.get, {}))!.listings.filter((l) => l.tier === "S").map((l) => l.listingId);
+
+test("dropping car after car into the same gap keeps the order the user made", async () => {
+  const { t, me } = await setup();
+  const [top, ...rest] = await lane(t, 41);
+  // Each drop lands right below the top car, halving the gap the last one left: float ranks
+  // would run out of precision after a couple of dozen.
+  for (const listingId of rest) {
+    const lanes = await order(me);
+    const ranks = new Map((await me.query(api.board.get, {}))!.listings.map((l) => [l.listingId, l.rank]));
+    await me.mutation(api.board.move, {
+      listingId,
+      tier: "S",
+      rank: (ranks.get(top)! + ranks.get(lanes.filter((id) => id !== listingId)[1])!) / 2,
+      after: top,
+    });
+  }
+  expect(await order(me)).toEqual([top, ...rest.toReversed()]);
+});
+
+test("a tier with tied ranks is spaced out again on the next move", async () => {
+  const { t, me } = await setup();
+  const [a, b, c] = await lane(t, 3);
+  await t.run(async (ctx) => {
+    for (const item of await ctx.db.query("boardItems").collect()) {
+      if (item.listingId !== c) await ctx.db.patch("boardItems", item._id, { rank: 7 });
+    }
+  });
+  // Between the tied two: no rank fits, so the server places it and renumbers the tier.
+  await me.mutation(api.board.move, { listingId: c, tier: "S", rank: 7, after: a });
+  expect(await order(me)).toEqual([a, c, b]);
+  const ranks = (await me.query(api.board.get, {}))!.listings.filter((l) => l.tier === "S").map((l) => l.rank);
+  expect(ranks).toEqual([1, 2, 3]);
+});
+
 test("removing a car keeps a listing another board tracks, and deletes it with the last", async () => {
   const { t, me, listingId } = await setup();
   const friend = await signIn(t, "friend");

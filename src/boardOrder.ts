@@ -2,6 +2,9 @@ import type { OptimisticLocalStore } from "convex/browser";
 import type { FunctionArgs } from "convex/server";
 import { api } from "../convex/_generated/api";
 import { type Tier, tiers } from "./format";
+import { rankBetween } from "../shared/rank";
+
+export { rankBetween };
 
 // The board's order as plain data: car ids per tier, best first. Drags, the keyboard and the
 // move sheet all work on this, then save one car's new tier and rank.
@@ -23,13 +26,6 @@ export function isTier(id: unknown): id is Tier {
   return tierOrder.some((tier) => tier === id);
 }
 
-/** A rank that sorts between two neighbours (either may be missing). */
-export function rankBetween(before: number | undefined, after: number | undefined) {
-  if (before !== undefined && after !== undefined) return (before + after) / 2;
-  if (before !== undefined) return before + 1;
-  if (after !== undefined) return after - 1;
-  return Date.now();
-}
 
 /** The lanes with `id` taken out of its tier and put into `tier` at `index` (clamped). */
 export function placeCar(lanes: Lanes, id: string, tier: Tier, index: number): Lanes {
@@ -59,13 +55,16 @@ export function stepCar(lanes: Lanes, id: string, step: Step) {
   return placeCar(lanes, id, neighbour, step.delta < 0 ? lanes[neighbour].length : 0);
 }
 
-/** The tier and rank that put `id` where `lanes` has it, from its neighbours' ranks. */
+/**
+ * The tier and rank that put `id` where `lanes` has it, from its neighbours' ranks, and the
+ * car it now follows (null at the top), from which the server places it.
+ */
 export function rankIn(lanes: Lanes, id: string, rankOf: (id: string) => number | undefined) {
   const tier = laneOf(lanes, id);
   if (!tier) return null;
   const ids = lanes[tier];
   const index = ids.indexOf(id);
-  return { tier, index, rank: rankBetween(rankOf(ids[index - 1]), rankOf(ids[index + 1])) };
+  return { tier, index, after: ids[index - 1] ?? null, rank: rankBetween(rankOf(ids[index - 1]), rankOf(ids[index + 1])) };
 }
 
 /**

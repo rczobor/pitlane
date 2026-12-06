@@ -8,6 +8,7 @@ import { boardItem, boardListings, listingDetail, recordRemoved } from "./listin
 import { stopSharing } from "./shares";
 import { isOwner, viewerAccess } from "./users";
 import { boardModel, homeLocation, keySpec, tiers } from "./validators";
+import { rankBetween } from "../shared/rank";
 
 // Functions for the web app, for the signed-in user's board. Signed out, or before
 // `users:ensureUser` has set the user up, the board reads as null.
@@ -39,11 +40,42 @@ export const listing = query({
   },
 });
 
+// Each move into the same gap halves it. When two neighbours end up closer than this, or equal
+// because the midpoint rounded onto one of them (ranks start near Date.now(), where adjacent
+// floats are about 2e-4 apart), the tier is renumbered 1, 2, 3…. The car is placed by its
+// position in the lane, so the order holds either way.
+const minRankGap = 1e-6;
+
 export const move = mutation({
-  args: { listingId: v.id("listings"), tier: tiers, rank: v.number() },
-  handler: async (ctx, { listingId, tier, rank }) => {
-    const { item } = await ownItem(ctx, listingId);
-    await ctx.db.patch("boardItems", item._id, { tier, rank });
+  args: {
+    listingId: v.id("listings"),
+    tier: tiers,
+    // Where the app shows the car until this answers. Apps opened before `after` existed send
+    // only this, and the car goes where it sorts.
+    rank: v.number(),
+    // The car it now follows in the tier, or null for the top.
+    after: v.optional(v.union(v.id("listings"), v.null())),
+  },
+  handler: async (ctx, { listingId, tier, rank, after }) => {
+    const { board, item } = await ownItem(ctx, listingId);
+    const lane = (
+      await ctx.db
+        .query("boardItems")
+        .withIndex("by_board", (q) => q.eq("boardId", board._id).eq("tier", tier))
+        .collect()
+    ).filter((other) => other._id !== item._id);
+    const sorted = lane.filter((other) => other.rank < rank).length;
+    // A car that left the tier meanwhile cannot be followed; then the rank decides.
+    const index = after === null ? 0 : after === undefined ? sorted : lane.findIndex((o) => o.listingId === after) + 1 || sorted;
+    const [prev, next] = [lane[index - 1]?.rank, lane[index]?.rank];
+    const fits = (prev ?? -Infinity) < rank && rank < (next ?? Infinity);
+    const placed = lane.toSpliced(index, 0, { ...item, rank: fits ? rank : rankBetween(prev, next) });
+    const crowded = placed.some((entry, i) => i > 0 && !(entry.rank - placed[i - 1].rank > minRankGap));
+    for (const [i, entry] of placed.entries()) {
+      const spaced = crowded ? i + 1 : entry.rank;
+      if (entry._id === item._id) await ctx.db.patch("boardItems", item._id, { tier, rank: spaced });
+      else if (entry.rank !== spaced) await ctx.db.patch("boardItems", entry._id, { rank: spaced });
+    }
   },
 });
 
@@ -82,6 +114,13 @@ export const remove = mutation({
     await ctx.db.delete("boardItems", item._id);
     // Adding the car again starts it unshared, so an old link never comes back to life.
     await stopSharing(ctx, board._id, listingId);
+    // Agents may not add it back unless the user shares it again (see listings.save).
+    const { source, externalId } = (await ctx.db.get("listings", listingId))!;
+    const deleted = await ctx.db
+      .query("deletedCars")
+      .withIndex("by_board_source_external", (q) => q.eq("boardId", board._id).eq("source", source).eq("externalId", externalId))
+      .unique();
+    if (!deleted) await ctx.db.insert("deletedCars", { boardId: board._id, source, externalId });
     const tracked = await ctx.db
       .query("boardItems")
       .withIndex("by_listing", (q) => q.eq("listingId", listingId))

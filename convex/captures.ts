@@ -36,6 +36,16 @@ export const share = mutation({
   },
 });
 
+// What sharing this listing would open without saving anything: the car when it is on the
+// board. Null when signed out or before the user is set up.
+export const find = query({
+  args: { url: v.string() },
+  handler: async (ctx, { url }) => {
+    const access = await viewerAccess(ctx);
+    return access && { listingId: (await findOnBoard(ctx, access.boardId, url))?._id ?? null };
+  },
+});
+
 export const pending = query({
   args: {},
   handler: async (ctx) => {
@@ -78,7 +88,7 @@ export async function clearCaptureRequest(ctx: MutationCtx, boardId: Id<"boards"
 
 type Ref = { source: string; externalId: string };
 
-const findRequest = (ctx: QueryCtx, boardId: Id<"boards">, { source, externalId }: Ref) =>
+export const findRequest = (ctx: QueryCtx, boardId: Id<"boards">, { source, externalId }: Ref) =>
   ctx.db
     .query("captureRequests")
     .withIndex("by_board_source_external", (q) =>

@@ -1,10 +1,10 @@
 import { v, type Infer } from "convex/values";
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { clearCaptureRequest } from "./captures";
+import { clearCaptureRequest, findRequest } from "./captures";
 import { appError } from "./errors";
 import { resolveSpecs } from "./keySpecs";
+import { currentPhotos, syncPhotos } from "./photos";
 import { listingDataValidator } from "./validators";
 import { isAllowedPhotoUrl, resolveListingUrl } from "../shared/sources";
 
@@ -32,16 +32,27 @@ export const save = internalMutation({
       .query("listings")
       .withIndex("by_source_external", (q) => q.eq("source", ref.source).eq("externalId", ref.externalId))
       .unique();
-    if (recheck && !(existing && (await boardItem(ctx, boardId, existing._id)))) {
+    const onBoard = existing && (await boardItem(ctx, boardId, existing._id));
+    if (recheck && !onBoard) {
       throw appError("not_found", "This listing is no longer on the board. Skip it.");
+    }
+    // A car the user deleted stays gone for agents, even one that forgets `recheck`, unless the
+    // user shares it again. Saving it in the extension is the user's own doing.
+    const deleted = !onBoard && (await findDeleted(ctx, boardId, ref));
+    if (deleted) {
+      if (capturedBy !== "extension" && !(await findRequest(ctx, boardId, ref))) {
+        throw appError("not_found", "The user deleted this car from the board. Skip it; sharing it again adds it back.");
+      }
+      await ctx.db.delete("deletedCars", deleted._id);
     }
 
     // A capture without a translation (the extension, or an agent that skipped it) keeps the
     // one already saved, as long as the description it translates is unchanged.
     const kept =
       !captured.descriptionTranslation &&
-      existing?.current.description === captured.description &&
-      existing?.current.descriptionTranslation;
+      existing &&
+      squash(existing.current.description ?? "") === squash(captured.description ?? "") &&
+      existing.current.descriptionTranslation;
     const data = kept ? { ...captured, descriptionTranslation: kept } : captured;
 
     let listingId: Id<"listings">;
@@ -63,6 +74,7 @@ export const save = internalMutation({
         failureReason: undefined,
         ...(changed && { lastChangedAt: now }),
         ...locateUpdate(existing, data.seller),
+        ...(existing.firstPrice === undefined && { firstPrice: (await firstSnapshotPrice(ctx, listingId)) ?? data.price }),
       });
     } else {
       listingId = await ctx.db.insert("listings", {
@@ -75,13 +87,15 @@ export const save = internalMutation({
         lastCheckedAt: now,
         lastChangedAt: now,
         ...(data.seller.location && { geoPending: true }),
+        firstPrice: data.price,
+        cover: null,
       });
     }
 
     if (changed) {
       await ctx.db.insert("snapshots", { listingId, capturedAt: now, capturedBy, status: "available", data });
     }
-    await queuePhotos(ctx, listingId, data.photoUrls);
+    await syncPhotos(ctx, listingId, data.photoUrls);
     await ensureOnBoard(ctx, boardId, listingId, capturedBy, now);
     await clearCaptureRequest(ctx, boardId, ref);
     return { listingId, created: !existing, changed, priceChange };
@@ -188,23 +202,10 @@ export async function boardListings(ctx: QueryCtx, boardId: Id<"boards">) {
     items.map(async (item) => {
       const listing = (await ctx.db.get("listings", item.listingId))!;
       const { options: _, ...specs } = listing.current.details;
-      // The first price seen, so cards can show how far it has moved.
-      const firstPrice = (
-        await ctx.db
-          .query("snapshots")
-          .withIndex("by_listing", (q) => q.eq("listingId", listing._id))
-          // One listing's snapshots, oldest first; the first with data is near the start.
-          // oxlint-disable-next-line @convex-dev/no-filter-in-query
-          .filter((q) => q.neq(q.field("data"), undefined))
-          .first()
-      )?.data?.price;
-      const cover = await ctx.db
-        .query("photos")
-        .withIndex("by_listing", (q) => q.eq("listingId", listing._id))
-        // One listing's photos, in order: the first stored one is the cover.
-        // oxlint-disable-next-line @convex-dev/no-filter-in-query
-        .filter((q) => q.eq(q.field("status"), "stored"))
-        .first();
+      // Read from the listing itself, so a photo download or a new snapshot elsewhere does not
+      // re-run the whole board. Listings not saved since these fields came look them up.
+      const firstPrice = listing.firstPrice ?? (await firstSnapshotPrice(ctx, listing._id));
+      const cover = listing.cover !== undefined ? listing.cover : await firstStoredPhoto(ctx, listing._id);
       return {
         listingId: listing._id,
         url: listing.url,
@@ -221,7 +222,7 @@ export async function boardListings(ctx: QueryCtx, boardId: Id<"boards">) {
         // A deleted model leaves its cars without one.
         modelId: item.modelId && modelIds.has(item.modelId) ? item.modelId : null,
         keySpecs: resolveSpecs(board, item, listing),
-        coverUrl: cover?.storageId ? await ctx.storage.getUrl(cover.storageId) : null,
+        coverUrl: cover ? await ctx.storage.getUrl(cover) : null,
         firstPrice: firstPrice ?? listing.current.price,
         notes: item.notes ?? "",
         pros: item.pros ?? [],
@@ -276,7 +277,7 @@ export async function listingDetail(ctx: QueryCtx, boardId: Id<"boards">, rawId:
       price: s.data?.price,
     })),
     photos: await Promise.all(
-      photos.map(async (p) => ({
+      currentPhotos(photos).map(async (p) => ({
         status: p.status,
         url: (p.storageId && (await ctx.storage.getUrl(p.storageId))) ?? p.sourceUrl,
         sourceUrl: p.sourceUrl,
@@ -303,24 +304,34 @@ async function ensureOnBoard(
   await ctx.db.insert("boardItems", { boardId, listingId, tier: "watching", rank: now, addedAt: now, addedBy });
 }
 
-// New photos, and earlier failures, are (re)queued; known ones just follow the listing's order.
-async function queuePhotos(ctx: MutationCtx, listingId: Id<"listings">, urls: string[]) {
-  const queued: Id<"photos">[] = [];
-  for (const [position, sourceUrl] of urls.entries()) {
-    const photo = await ctx.db
-      .query("photos")
-      .withIndex("by_listing_source", (q) => q.eq("listingId", listingId).eq("sourceUrl", sourceUrl))
-      .unique();
-    if (!photo) {
-      queued.push(await ctx.db.insert("photos", { listingId, sourceUrl, position, status: "pending" }));
-    } else if (photo.status === "failed") {
-      await ctx.db.patch("photos", photo._id, { position, status: "pending", error: undefined });
-      queued.push(photo._id);
-    } else if (photo.position !== position) {
-      await ctx.db.patch("photos", photo._id, { position });
-    }
-  }
-  if (queued.length) await ctx.scheduler.runAfter(0, internal.photos.archive, { photoIds: queued });
+// The first price seen, so cards can show how far it has moved.
+async function firstSnapshotPrice(ctx: QueryCtx, listingId: Id<"listings">) {
+  const first = await ctx.db
+    .query("snapshots")
+    .withIndex("by_listing", (q) => q.eq("listingId", listingId))
+    // One listing's snapshots, oldest first; the first with data is near the start.
+    // oxlint-disable-next-line @convex-dev/no-filter-in-query
+    .filter((q) => q.neq(q.field("data"), undefined))
+    .first();
+  return first?.data?.price;
+}
+
+async function firstStoredPhoto(ctx: QueryCtx, listingId: Id<"listings">) {
+  const photo = await ctx.db
+    .query("photos")
+    .withIndex("by_listing", (q) => q.eq("listingId", listingId))
+    // One listing's photos, in order: the first stored one is the cover.
+    // oxlint-disable-next-line @convex-dev/no-filter-in-query
+    .filter((q) => q.eq(q.field("status"), "stored"))
+    .first();
+  return photo?.storageId ?? null;
+}
+
+function findDeleted(ctx: QueryCtx, boardId: Id<"boards">, { source, externalId }: { source: string; externalId: string }) {
+  return ctx.db
+    .query("deletedCars")
+    .withIndex("by_board_source_external", (q) => q.eq("boardId", boardId).eq("source", source).eq("externalId", externalId))
+    .unique();
 }
 
 // Queues the seller's location for the geocoder (convex/geo.ts) when it is new or has
@@ -339,8 +350,13 @@ function fingerprint({ photoUrls: _, descriptionTranslation: __, ...rest }: List
   return stableStringify(rest);
 }
 
+// Whitespace carries no meaning either: the extension tidies it, while agents copy the text as
+// the page renders it.
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
 // Key order and the order of string lists (e.g. options) carry no meaning, so neither counts as a change.
 function stableStringify(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(squash(value));
   if (Array.isArray(value)) {
     const items = value.map(stableStringify);
     return `[${(value.every((item) => typeof item === "string") ? items.sort() : items).join(",")}]`;

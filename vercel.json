@@ -12,7 +12,7 @@
     "remotePatterns": [
       {
         "protocol": "https",
-        "hostname": "^[a-z0-9-]+(\\.[a-z0-9-]+)?\\.convex\\.cloud$",
+        "hostname": "^first-gecko-335\\.eu-west-1\\.convex\\.cloud$",
         "pathname": "^/api/storage/[A-Za-z0-9-]+$"
       }
     ]

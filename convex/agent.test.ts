@@ -1,5 +1,6 @@
 import { convexTest } from "convex-test";
 import { afterEach, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules, seedOwner } from "./test.setup";
 import { listingSite } from "../shared/sources";
@@ -114,6 +115,65 @@ test("adds a new listing to Watching and archives its photos", async () => {
   expect(detail.body.photos[0].url).not.toBe(photo(1));
 });
 
+test("stores each photo once, hides the ones the ad drops, and shows them again if it brings them back", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => new Response(new Blob(["jpeg"]), { headers: { "content-type": "image/jpeg" } }));
+  const { t, call } = await setup();
+  // The listing site's image host takes the size in the query.
+  const sized = (n: number, size: number) => `${photo(n)}?rule=mo-${size}.jpg`;
+  const settle = () => t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  const shown = async (listingId: string) =>
+    (await call("get_listing", { listingId })).body.photos.map((p: { sourceUrl: string; status: string }) => [p.sourceUrl, p.status]);
+  const files = () => t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).length);
+
+  const { body } = await call("save_listing", listing({ photoUrls: [sized(1, 1024), sized(2, 1024)] }));
+  await settle();
+  // Another route asks for the largest size: the same photos, nothing downloaded again.
+  await call("save_listing", listing({ photoUrls: [sized(1, 1600), sized(2, 1600)] }));
+  await settle();
+  expect(await shown(body.listingId)).toEqual([[sized(1, 1024), "stored"], [sized(2, 1024), "stored"]]);
+  expect(await files()).toBe(2);
+
+  // A copy left from before is deleted with its file.
+  await t.run(async (ctx) => {
+    const storageId = await ctx.storage.store(new Blob(["jpeg"]));
+    await ctx.db.insert("photos", { listingId: body.listingId, sourceUrl: sized(1, 640), position: 0, status: "stored", storageId });
+  });
+  // The ad drops photo 2: kept, but not shown; a capture without photos changes nothing.
+  await call("save_listing", listing({ photoUrls: [sized(1, 1600)] }));
+  await call("save_listing", listing({ photoUrls: [] }));
+  expect(await shown(body.listingId)).toEqual([[sized(1, 1024), "stored"]]);
+  expect(await files()).toBe(2);
+
+  await call("save_listing", listing({ photoUrls: [sized(2, 1600), sized(1, 1600)] }));
+  expect(await shown(body.listingId)).toEqual([[sized(2, 1024), "stored"], [sized(1, 1024), "stored"]]);
+  const card = (await call("list_listings")).body.listings[0];
+  const cover = await t.run(async (ctx) => {
+    const photo2 = (await ctx.db.query("photos").collect()).find((p) => p.sourceUrl === sized(2, 1024));
+    return ctx.storage.getUrl(photo2!.storageId!);
+  });
+  expect(card.coverUrl).toBe(cover);
+});
+
+test("a photo whose download job died is queued again", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => new Response(new Blob(["jpeg"]), { headers: { "content-type": "image/jpeg" } }));
+  const { t, call } = await setup();
+  const { body } = await call("save_listing", listing({ photoUrls: [photo(1), photo(2)] }));
+  // The job died before it ran: photo 1 was queued long ago (or before `queuedAt` existed),
+  // photo 2 only just now.
+  await t.run(async (ctx) => {
+    for (const job of await ctx.db.system.query("_scheduled_functions").collect()) await ctx.scheduler.cancel(job._id);
+    const [first, second] = await ctx.db.query("photos").collect();
+    await ctx.db.patch("photos", first._id, { queuedAt: undefined });
+    await ctx.db.patch("photos", second._id, { queuedAt: Date.now() });
+  });
+  await t.mutation(internal.photos.retryStalled, {});
+  await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  const statuses = (await call("get_listing", { listingId: body.listingId })).body.photos.map((p: { status: string }) => p.status);
+  expect(statuses).toEqual(["stored", "pending"]);
+});
+
 test("a re-check only adds history when something changed", async () => {
   const { call } = await setup();
   const { body: first } = await call("save_listing", listing());
@@ -158,6 +218,11 @@ test("keeps a translation until the description it translates changes", async ()
   expect((await call("save_listing", listing({ description }))).body).toMatchObject({ changed: false });
   expect(await saved()).toEqual(translation("Full dealer service history, no accidents."));
 
+  // The same text laid out differently (the extension tidies whitespace) is still the same.
+  const relaid = await call("save_listing", listing({ description: "Scheckheftgepflegt,\n  unfallfrei. \n" }));
+  expect(relaid.body).toMatchObject({ changed: false });
+  expect(await saved()).toEqual(translation("Full dealer service history, no accidents."));
+
   // A new description drops the translation of the old one.
   expect((await call("save_listing", listing({ description: "Neue Bremsen." }))).body).toMatchObject({ changed: true });
   expect(await saved()).toBeUndefined();
@@ -189,6 +254,28 @@ test("a re-check never adds back a car the user removed meanwhile", async () => 
   // Adding it on purpose still works.
   expect((await call("save_listing", listing())).isError).toBe(false);
   expect((await call("list_listings")).body.listings).toHaveLength(1);
+});
+
+test("an agent never adds back a car the user deleted, unless the user shares it again", async () => {
+  const { t, call } = await setup();
+  const web = t.withIdentity({ subject: "owner" });
+  const { body } = await call("save_listing", listing());
+  await web.mutation(api.board.remove, { listingId: body.listingId });
+
+  // An agent working through an older due list, even one that forgets `recheck`.
+  const again = await call("save_listing", listing());
+  expect(again).toMatchObject({ isError: true, body: { error: expect.stringMatching(/deleted this car/) } });
+  expect((await call("list_listings")).body.listings).toEqual([]);
+
+  await web.mutation(api.captures.share, { url });
+  expect((await call("save_listing", listing())).isError).toBe(false);
+  expect((await call("list_listings")).body.listings).toHaveLength(1);
+
+  // The extension is the user pressing Save, so it adds a deleted car back by itself.
+  const [{ listingId }] = (await call("list_listings")).body.listings;
+  await web.mutation(api.board.remove, { listingId });
+  const { status: _, ...snapshot } = { status: "available", ...listing() };
+  expect(await web.action(api.extension.save, { snapshot: { status: "available", ...snapshot } })).toMatchObject({ status: 200 });
 });
 
 test("lists the board's listings", async () => {
