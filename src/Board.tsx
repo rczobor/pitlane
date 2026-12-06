@@ -1,16 +1,17 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { Import, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { toCheck } from "../shared/fit";
 import { type CarAction, MoveSheet } from "./BoardActions";
-import { laneIds, laneOf, type Lanes, lotNumbers, moveLocally, ordinal, placeCar, rankIn, stepCar } from "./boardOrder";
+import { laneIds, laneOf, type Lanes, lotNumbers, moveLocally, neighbours, ordinal, placeCar, rankIn, stepCar } from "./boardOrder";
 import { Catalogue } from "./Catalogue";
 import { type BoardData, type BoardListing, checkLabel, formatDateTime, tiers } from "./format";
 import type { CardProps } from "./ListingCard";
 import { PendingCaptures } from "./PendingCaptures";
-import { type CarExit, type RemovableCar, RemoveCarDialog } from "./RemoveCar";
+import { saving } from "./SaveFailure";
+import { type CarExit, RemoveCarDialog } from "./RemoveCar";
 import { tierName } from "./TierSlab";
 import { Tower } from "./Tower";
 import type { TierViewProps } from "./useTierDrag";
@@ -18,6 +19,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/ui/toggle";
+import { useMediaQuery } from "./useMediaQuery";
+import { useTitle } from "./useTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type BoardSearch = { model?: string; check?: true; removed?: true };
@@ -27,13 +30,20 @@ let lastSearch: BoardSearch = {};
 export const lastBoardSearch = () => lastSearch;
 
 // From 640px up the board is a catalogue of photo lots; under it, a stack of photo cards.
-const wideQuery = "(min-width: 640px)";
-const subscribeWide = (listener: () => void) => {
-  const query = window.matchMedia(wideQuery);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(wideQuery).matches);
+const useWide = () => useMediaQuery("(min-width: 640px)");
+
+/**
+ * The cars a board view shows: removed ads only when asked for, one model's (or the cars
+ * without one), and only those with key specs to check. The car page steps through the same.
+ */
+export function boardView(board: BoardData, { model, check, removed }: BoardSearch) {
+  // One board for every model; picking a model shows that model's own tier list.
+  const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
+  const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
+  const ofModel = filter ? shown.filter((l) => (l.modelId ?? "none") === filter) : shown;
+  const visible = check ? ofModel.filter((l) => toCheck(l.keySpecs) > 0) : ofModel;
+  return { filter, shown, ofModel, visible };
+}
 
 export function Board() {
   const board = useQuery(api.board.get);
@@ -44,9 +54,13 @@ export function Board() {
   useEffect(() => {
     lastSearch = search;
   }, [search]);
+  // A filtered board's tab carries the name its heading shows.
+  const modelName = model === "none" ? "Cars without a model" : board?.models.find((m) => m.id === model)?.name;
+  useTitle(modelName ? (model === "none" ? modelName : `${modelName} tier list`) : check ? "Cars to check" : undefined);
   const wide = useWide();
+  const navigate = useNavigate();
   const move = useMoveListing();
-  const [removing, setRemoving] = useState<{ car: RemovableCar; kind: CarExit } | null>(null);
+  const [removing, setRemoving] = useState<{ car: BoardListing; kind: CarExit } | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -63,11 +77,7 @@ export function Board() {
   });
 
   if (!board || pending === undefined) return <BoardSkeleton wide={wide} />;
-  // One board for every model; picking a model shows that model's own tier list.
-  const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
-  const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
-  const ofModel = filter ? shown.filter((l) => (l.modelId ?? "none") === filter) : shown;
-  const visible = check ? ofModel.filter((l) => toCheck(l.keySpecs) > 0) : ofModel;
+  const { filter, shown, ofModel, visible } = boardView(board, search);
   const modelsById = new Map(board.models.map((m) => [m.id, m]));
   const filteredModel = filter ? modelsById.get(filter) : undefined;
   // What each card needs besides its listing. The model name is noise when the board
@@ -94,7 +104,7 @@ export function Board() {
     const car = byId.get(id);
     const placed = rankIn(next, id, (other) => byId.get(other)?.rank);
     if (!car || !placed) return;
-    void move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank, after: followed(placed.after) });
+    void saving(move({ listingId: car.listingId, tier: placed.tier, rank: placed.rank, after: followed(placed.after) }), "the move");
     setAnnouncement(`${carName(car)} moved to ${tierName(placed.tier)}, ${ordinal(placed.index + 1)}`);
   }
 
@@ -107,7 +117,12 @@ export function Board() {
     onAction: (listing: BoardListing, action: CarAction) => {
       if (action === "move") {
         setMoving(listing.listingId);
+        // Each live region starts empty, so neither repeats an older move when the sheet
+        // opens or closes.
+        setAnnouncement("");
         setMoveOpen(true);
+      } else if (action === "compare") {
+        void navigate({ to: "/compare", search: { ids: listing.listingId } });
       } else {
         setRemoving({ car: listing, kind: action });
         setRemoveOpen(true);
@@ -115,7 +130,7 @@ export function Board() {
     },
     onMove: (id, tier, rank, after) => {
       const car = byId.get(id);
-      if (car) void move({ listingId: car.listingId, tier, rank, after: followed(after) });
+      if (car) void saving(move({ listingId: car.listingId, tier, rank, after: followed(after) }), "the move");
     },
     onStep: (id, step) => {
       const next = stepCar(lanes, id, step);
@@ -125,6 +140,17 @@ export function Board() {
     },
   };
 
+  // Once a car is off the board, focus goes to the car after it in the board's order (or the one
+  // before), not to the page top where its vanished ⋯ button would drop it. A cancel goes back
+  // to that button as usual.
+  const afterRemoval = () => {
+    const car = removing?.car;
+    if (!car || document.querySelector(`[data-car="${car.listingId}"]`)) return true;
+    const { next, previous } = neighbours(visible, car);
+    const card = (id: string | undefined) => (id ? document.querySelector<HTMLElement>(`[data-car="${id}"]`) : null);
+    return card(next) ?? card(previous) ?? document.getElementById("main") ?? true;
+  };
+
   const movingCar = moving ? byId.get(moving) : undefined;
   const movingTier = moving ? laneOf(lanes, moving) : undefined;
   const empty = board.listings.length === 0;
@@ -132,6 +158,9 @@ export function Board() {
 
   return (
     <main className="px-4 pb-16 sm:px-8">
+      {/* The whole board shows no heading (the filters and tiers say what it is); screen
+          readers still get one to land on. Filtered and empty boards show their own. */}
+      {!filter && !check && !empty && <h1 className="sr-only">Your board</h1>}
       {!empty && (board.models.length > 0 || board.keySpecs.length > 0 || hasRemoved(board.listings)) && (
         <BoardFilters board={board} search={{ ...search, model: filter }} shown={shown} ofModel={ofModel} />
       )}
@@ -160,7 +189,7 @@ export function Board() {
       )}
       {empty && (
         <div className="mb-6 max-w-prose space-y-2">
-          <h1 className="condensed text-4xl leading-none font-extrabold">{wide ? "Your catalogue is empty" : "Your board is empty"}</h1>
+          <h1 className="condensed text-4xl leading-none font-extrabold">Your board is empty</h1>
           <p className="text-muted-foreground">
             Set the{" "}
             <Link to="/settings" className="text-foreground underline underline-offset-4">
@@ -183,8 +212,9 @@ export function Board() {
         </p>
       )}
       {wide ? <Catalogue {...view} /> : <Tower view={view} specDefs={board.keySpecs} />}
+      {/* While the move sheet is open its own live region reads the moves. */}
       <p aria-live="polite" className="sr-only">
-        {announcement}
+        {moveOpen ? "" : announcement}
       </p>
       <MoveSheet
         car={movingCar}
@@ -193,7 +223,12 @@ export function Board() {
         index={moving && movingTier ? lanes[movingTier].indexOf(moving) : 0}
         count={movingTier ? lanes[movingTier].length : 0}
         open={moveOpen && movingCar !== undefined}
-        onOpenChange={setMoveOpen}
+        onOpenChange={(open) => {
+          setMoveOpen(open);
+          if (!open) setAnnouncement("");
+        }}
+        wide={wide}
+        announcement={moveOpen ? announcement : ""}
         onTier={(tier) => moving && place(placeCar(lanes, moving, tier, lanes[tier].length), moving)}
         onStep={(delta) => {
           const next = moving && stepCar(lanes, moving, { by: "place", delta });
@@ -207,6 +242,7 @@ export function Board() {
         car={removing?.car ?? null}
         open={removeOpen}
         onOpenChange={setRemoveOpen}
+        finalFocus={afterRemoval}
       />
     </main>
   );
@@ -286,7 +322,7 @@ function BoardFilters({
           {options.map((option) => (
             <ToggleGroupItem key={option.id} value={option.id} className={chip}>
               {option.label}
-              <span className="tabular-nums opacity-60">{option.count}</span>
+              <span className="tabular-nums opacity-75">{option.count}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -303,7 +339,7 @@ function BoardFilters({
             className={chip}
           >
             To check
-            <span className="tabular-nums opacity-60">{unchecked}</span>
+            <span className="tabular-nums opacity-75">{unchecked}</span>
           </Toggle>
         </>
       )}
@@ -319,7 +355,7 @@ function BoardFilters({
             className={chip}
           >
             Show removed
-            <span className="tabular-nums opacity-60">{gone}</span>
+            <span className="tabular-nums opacity-75">{gone}</span>
           </Toggle>
         </>
       )}

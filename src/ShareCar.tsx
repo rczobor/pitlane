@@ -1,8 +1,18 @@
 import { useMutation, useQuery } from "convex/react";
 import { Link2, Link2Off, Send } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CopyField } from "./AddCars";
 
@@ -15,7 +25,18 @@ export function ShareCar({ listingId }: { listingId: Id<"listings"> }) {
   const [failed, setFailed] = useState<string | null>(null);
   const run = (action: Promise<unknown>, what: string) => {
     setFailed(null);
-    action.catch(() => setFailed(`${what} failed. Try again.`));
+    return action.catch(() => setFailed(`${what} failed. Try again.`));
+  };
+  // Stopping can't be undone (a new link has a new address), so it asks first.
+  const [confirming, setConfirming] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  // Where focus goes once stopped: Stop sharing is gone, Make a link is in its place.
+  const makeLink = useRef<HTMLButtonElement>(null);
+  const confirmStop = async () => {
+    setStopping(true);
+    await run(stop({ listingId }), "Stopping");
+    setStopping(false);
+    setConfirming(false);
   };
 
   // Kept a line tall while the link loads, so the section does not grow when it lands.
@@ -42,7 +63,7 @@ export function ShareCar({ listingId }: { listingId: Id<"listings"> }) {
           )}
           {/* Laid out like the Off the board rows below: the button, and what it does beside it. */}
           <div className="grid gap-x-4 gap-y-1 sm:grid-cols-[11rem_1fr] sm:items-start">
-            <Button variant="outline" className="justify-self-start" onClick={() => run(stop({ listingId }), "Stopping")}>
+            <Button variant="outline" className="justify-self-start" onClick={() => setConfirming(true)}>
               <Link2Off data-icon="inline-start" aria-hidden />
               Stop sharing
             </Button>
@@ -52,7 +73,7 @@ export function ShareCar({ listingId }: { listingId: Id<"listings"> }) {
           </div>
         </>
       ) : (
-        <Button variant="outline" onClick={() => run(create({ listingId }), "Making the link")}>
+        <Button ref={makeLink} variant="outline" onClick={() => void run(create({ listingId }), "Making the link")}>
           <Link2 data-icon="inline-start" aria-hidden />
           Make a link
         </Button>
@@ -62,6 +83,22 @@ export function ShareCar({ listingId }: { listingId: Id<"listings"> }) {
           {failed}
         </p>
       )}
+      <AlertDialog open={confirming} onOpenChange={(open) => !stopping && setConfirming(open)}>
+        <AlertDialogContent finalFocus={() => makeLink.current ?? true}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop sharing this car?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The link stops working for everyone who has it, for good. A new link would have a different address.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={stopping}>Keep sharing</AlertDialogCancel>
+            <AlertDialogAction disabled={stopping} onClick={() => void confirmStop()}>
+              Stop sharing
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

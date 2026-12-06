@@ -1,5 +1,6 @@
 import { useMutation } from "convex/react";
 import { Minus, Plus, X } from "lucide-react";
+import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { saving } from "./SaveFailure";
 
 type Props = { listingId: Id<"listings">; notes: string; pros: string[]; cons: string[] };
 
@@ -33,14 +35,27 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
     setState("saving");
     setNotes({ listingId, notes: value }).then(
       () => setState("saved"),
-      () => setState("error"),
+      () => {
+        // Kept as unsent, so leaving the page or Retry sends it again (unless newer text is waiting).
+        pending.current ??= value;
+        setState("error");
+      },
     );
   };
-  // Flush on leaving the page, so a note typed just before navigating is not lost.
+  // Flush on leaving the page, so a note typed just before navigating is not lost. The page is
+  // gone by the time it answers, so a refusal shows as the app-wide message.
   const flush = useEffectEvent(() => {
-    if (pending.current !== null) saveNotes(pending.current);
+    // The debounce would otherwise send the same note again after the page has gone.
+    clearTimeout(timer.current);
+    const value = pending.current;
+    if (value !== null && value !== notes) void saving(setNotes({ listingId, notes: value }), "the note");
   });
   useEffect(() => () => flush(), []);
+  // Closing the tab or reloading would drop a note that is not saved yet; the browser asks first.
+  useBlocker({
+    shouldBlockFn: () => false,
+    enableBeforeUnload: () => pending.current !== null || state === "saving",
+  });
 
   return (
     <section aria-labelledby="your-take" className="space-y-4">
@@ -53,8 +68,13 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor="notes">Notes</Label>
-          <p role="status" className="text-xs text-muted-foreground">
-            {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved. Try again." : ""}
+          <p role="status" className="flex items-baseline gap-2 text-xs text-muted-foreground">
+            {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved." : ""}
+            {state === "error" && (
+              <Button type="button" variant="link" size="sm" className="touch-target h-auto px-0 text-xs" onClick={() => saveNotes(draft)}>
+                Retry
+              </Button>
+            )}
           </p>
         </div>
         <Textarea
@@ -79,13 +99,13 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
           label="Pros"
           icon={<Plus className="size-3.5" aria-hidden />}
           items={pros}
-          onChange={(next) => void setNotes({ listingId, pros: next })}
+          onChange={(next) => saving(setNotes({ listingId, pros: next }), "the pros")}
         />
         <ItemList
           label="Cons"
           icon={<Minus className="size-3.5" aria-hidden />}
           items={cons}
-          onChange={(next) => void setNotes({ listingId, cons: next })}
+          onChange={(next) => saving(setNotes({ listingId, cons: next }), "the cons")}
         />
       </div>
     </section>
@@ -138,34 +158,51 @@ function ItemList({
   label: string;
   icon: React.ReactNode;
   items: string[];
-  onChange: (items: string[]) => void;
+  /** Resolves false when the save failed (and the list went back to the saved one). */
+  onChange: (items: string[]) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
   const add = () => {
     const value = draft.trim();
-    if (value) onChange([...items, value]);
     setDraft("");
+    // A refused item comes back into the field, unless something new was typed there meanwhile.
+    if (value) void onChange([...items, value]).then((saved) => saved || setDraft((now) => now || value));
+  };
+  const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const remove = (i: number) => {
+    // Rows are keyed by position, so a focused × stays put for the item that moves up; only
+    // the last row unmounts, and its focus goes to the row above, or to the field.
+    if (i === items.length - 1) {
+      const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("button[data-remove]");
+      (buttons?.[i - 1] ?? inputRef.current)?.focus();
+    }
+    void onChange(items.filter((_, j) => j !== i));
   };
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
       {items.length > 0 && (
-        <ul aria-label={label} className="space-y-1">
+        <ul ref={listRef} aria-label={label} className="space-y-1">
           {items.map((item, i) => (
             // Keyed by position so an item's row, and its focus, survive saving an edit.
-            <li key={i} className="flex items-start gap-2 text-sm">
-              <span className="mt-1 shrink-0 text-muted-foreground">{icon}</span>
+            // On phones each row is 44px tall and its × fills that height: a tap box larger than
+            // the × would reach the next row's ×, rows being only 4px apart.
+            <li key={i} className="flex items-start gap-2 text-sm max-sm:min-h-11 max-sm:items-center">
+              <span className="mt-1 shrink-0 text-muted-foreground max-sm:mt-0">{icon}</span>
               <ItemText
                 item={item}
                 label={`${label.toLowerCase().slice(0, -1)}: ${item}`}
-                onSave={(value) => onChange(items.with(i, value))}
+                onSave={(value) => void onChange(items.with(i, value))}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Remove ${label.toLowerCase().slice(0, -1)}: ${item}`}
-                onClick={() => onChange(items.filter((_, j) => j !== i))}
+                data-remove
+                className="max-sm:size-11"
+                onClick={() => remove(i)}
               >
                 <X aria-hidden />
               </Button>
@@ -181,6 +218,7 @@ function ItemList({
         }}
       >
         <Input
+          ref={inputRef}
           aria-label={`Add to ${label.toLowerCase()}`}
           value={draft}
           maxLength={200}

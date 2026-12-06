@@ -20,7 +20,7 @@ export function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-lg bg-slab py-2 pr-2 pl-4 text-sm text-slab-foreground shadow-lg"
+      className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg bg-slab py-2 pr-2 pl-4 text-sm text-slab-foreground shadow-lg"
     >
       A new version of Pitlane is ready.
       <Button size="sm" variant="secondary" onClick={() => void activateUpdateAndReload()}>

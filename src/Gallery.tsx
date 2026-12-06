@@ -93,8 +93,9 @@ export function Gallery({ photos, removed, removedAt, className, theatre, onThea
       if ((key !== "f" && key !== "t") || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (t instanceof HTMLElement && t.isContentEditable) return;
-      // Another dialog (the photo sheet) keeps its keys; the viewer is closed with F too.
-      const dialog = t instanceof Element ? t.closest('[role="dialog"]') : null;
+      // Another dialog (the photo sheet, a delete confirm) or an open menu keeps its keys; the
+      // viewer is closed with F too.
+      const dialog = t instanceof Element ? t.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') : null;
       if (dialog && !dialog.hasAttribute("data-photo-viewer")) return;
       if (key === "t" && viewing) return;
       event.preventDefault();

@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { ImageOff } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import { evaluate } from "../shared/fit";
+import { keyStep } from "./boardOrder";
 import { CardMenu } from "./BoardActions";
 import { type BoardListing, formatKm, formatPrice, type KeySpecDef, type Tier, tiers } from "./format";
 import { InkMark, SpecMarks } from "./KeySpecLedger";
@@ -13,7 +14,7 @@ import { PriceChange } from "./PriceChange";
 import { cardSnow } from "./Festive";
 import { resizedPhoto } from "./resizedPhoto";
 import { sectionSlabColor } from "./TierSlab";
-import { keyStep, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
+import { sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -102,7 +103,7 @@ function TowerSector({
 
 type RowProps = { view: TierViewProps; specDefs: KeySpecDef[] };
 
-// A long press lifts the card to drag it up or down the board; Alt+↑/↓ moves the focused car
+// A long press lifts the card to drag it up or down the board; Alt+Shift+↑/↓ moves the focused car
 // one place, into the next tier at a sector's edge.
 function SortableCard({ listing, ...props }: RowProps & { listing: BoardListing }) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: listing.listingId });
@@ -172,6 +173,7 @@ function TowerCard({
         draggable={false}
         onClick={() => openCar(listing.listingId)}
         data-car={listing.listingId}
+        aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
         className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <Photo listing={listing} />
@@ -247,7 +249,8 @@ function Photo({ listing }: { listing: BoardListing }) {
         />
       ) : (
         // The card shows no model, so the panel names the car (screen readers hear the title once, below).
-        <span className="flex flex-col items-center gap-1.5 px-8 text-center text-[0.8125rem] font-medium">
+        // Ink at 75%, not muted grey: grey on the panel's fill is under 4.5:1.
+        <span className="flex flex-col items-center gap-1.5 px-8 text-center text-[0.8125rem] font-medium text-foreground/75">
           <ImageOff className="size-5.5" aria-hidden />
           <span aria-hidden className="line-clamp-2 text-sm font-semibold text-foreground">
             {listing.title}

@@ -13,7 +13,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isTier, type Lanes, laneOf, placeCar, rankIn, type Step } from "./boardOrder";
 import type { BoardListing, Tier } from "./format";
 import type { CarAction } from "./BoardActions";
@@ -181,15 +181,4 @@ export function useTierDrag({ lanes: boardLanes, byId, onMove, axis }: Pick<Tier
     /** The index tab under the pointer. */
     overIndex: indexTier(overId),
   };
-}
-
-/** Keyboard moves on a focused car: Alt plus an arrow key (see each view for the mapping). */
-export function keyStep(
-  event: KeyboardEvent,
-  map: Partial<Record<string, Step>>,
-): Step | undefined {
-  if (!event.altKey || event.ctrlKey || event.metaKey) return undefined;
-  const step = map[event.key];
-  if (step) event.preventDefault();
-  return step;
 }

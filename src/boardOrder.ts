@@ -75,6 +75,34 @@ export function lotNumbers(lanes: Lanes) {
   return new Map(tierOrder.flatMap((tier) => lanes[tier]).map((id, index) => [id, index + 1]));
 }
 
+/**
+ * The cars before and after `current` in the board's order (tiers top-down, best first) among
+ * `shown`, the cars a board view shows. The current car keeps its place even when the view
+ * leaves it out (a car just checked off the check view), so it always has neighbours; `listed`
+ * says whether the view shows it, and so whether `index` is its lot number.
+ */
+export function neighbours<Car extends { listingId: string; tier: Tier; rank: number }>(shown: Car[], current: Car) {
+  const listed = shown.some((car) => car.listingId === current.listingId);
+  const lanes = laneIds(listed ? shown : [...shown, current]);
+  const ids = tierOrder.flatMap((tier) => lanes[tier]);
+  const index = ids.indexOf(current.listingId);
+  return { previous: ids[index - 1], next: ids[index + 1], first: ids.find((id) => id !== current.listingId), index, count: ids.length, listed };
+}
+
+/**
+ * Keyboard moves on a focused car: Alt+Shift plus an arrow key (see each view for the mapping).
+ * Not Alt alone: Alt+← and Alt+→ are the browser's Back and Forward on Windows and Linux.
+ */
+export function keyStep(
+  event: { key: string; altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void },
+  map: Partial<Record<string, Step>>,
+): Step | undefined {
+  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return undefined;
+  const step = map[event.key];
+  if (step) event.preventDefault();
+  return step;
+}
+
 export function ordinal(n: number) {
   const tens = n % 100;
   const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";

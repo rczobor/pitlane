@@ -1,14 +1,16 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd as KbdBase } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { preferredFor } from "../shared/fit";
 import type { BoardSpecs, ResolvedSpec } from "./format";
 import { Gallery, galleryColumns } from "./Gallery";
+import { saving } from "./SaveFailure";
 import { OtherChoice, preferenceLabel } from "./SpecEditor";
 
 type Props = {
@@ -23,6 +25,8 @@ type Props = {
   onDone: () => void;
   theatre: boolean;
   onTheatreToggle: () => void;
+  // The next car with key specs to check, offered once this one is done.
+  next?: { listingId: string; title: string };
 };
 
 // One spec at a time beside the photos, for checking what the listing claims (or leaves
@@ -47,11 +51,14 @@ export function CheckMode({
   onDone,
   theatre,
   onTheatreToggle,
+  next,
 }: Props) {
   const setValue = useMutation(api.board.setSpecValue);
   // The queue is fixed on entry, so confirming a spec does not reshuffle what is left.
   const [queue] = useState(() => keySpecs.filter((s) => s.source !== "you").map((s) => s.id));
   const [position, setPosition] = useState(0);
+  // The specs given a value this visit, so the end can say what was skipped.
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   // Every step of the queue: the page lays them all out, one visible, so the actions under
   // them never move as the steps' values wrap onto more or fewer rows.
   const steps = queue.flatMap((id) => {
@@ -74,7 +81,12 @@ export function CheckMode({
   const back = () => setPosition((p) => Math.max(p - 1, 0));
   const pick = (value: string) => {
     if (!spec) return;
-    void setValue({ listingId, specId: spec.id, value });
+    const id = spec.id;
+    setAnswered((done) => new Set(done).add(id));
+    // A refused save takes the spec back out, so the end never counts it as set.
+    void saving(setValue({ listingId, specId: id, value }), spec.name).then((saved) => {
+      if (!saved) setAnswered((done) => new Set([...done].filter((other) => other !== id)));
+    });
     advance();
   };
 
@@ -110,10 +122,12 @@ export function CheckMode({
     <CheckStep
       steps={steps}
       position={position}
+      answered={answered}
       pick={pick}
       advance={advance}
       back={back}
       inViewer={inViewer}
+      next={inViewer ? undefined : next}
     />
   );
   return (
@@ -150,19 +164,24 @@ export function CheckMode({
 function CheckStep({
   steps,
   position,
+  answered,
   pick,
   advance,
   back,
   inViewer,
+  next,
 }: {
   steps: { spec: ResolvedSpec; options: { value: string; label: string }[]; preferred: string[] }[];
   position: number;
+  answered: ReadonlySet<string>;
   pick: (value: string) => void;
   advance: () => void;
   back: () => void;
   inViewer: boolean;
+  next?: { listingId: string; title: string };
 }) {
   const spec = steps[position]?.spec;
+  const skipped = steps.filter((step) => !answered.has(step.spec.id)).map((step) => step.spec.name);
   const stepRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (inViewer || !document.querySelector("[data-photo-viewer]")) stepRef.current?.focus({ preventScroll: true });
@@ -175,7 +194,11 @@ function CheckStep({
             key={id}
             aria-label={name}
             aria-current={i === position ? "step" : undefined}
-            className={cn("h-1.5 flex-1 rounded-full", i < position ? "bg-foreground" : i === position ? "bg-foreground/50" : "bg-border")}
+            // Filled once given a value, so a skipped spec stays empty behind the current one.
+            className={cn(
+              "h-1.5 flex-1 rounded-full",
+              answered.has(id) ? "bg-foreground" : i === position ? "bg-foreground/50" : "bg-border",
+            )}
           />
         ))}
       </ol>
@@ -216,14 +239,34 @@ function CheckStep({
         </div>
       ) : (
         <div className="space-y-3">
-          <h2 className={cn("condensed leading-none font-extrabold", inViewer ? "text-3xl" : "text-4xl")}>
-            {steps.length === 0 ? "Nothing to check" : "All checked"}
+          <h2 className={cn("condensed leading-none font-extrabold tabular-nums", inViewer ? "text-3xl" : "text-4xl")}>
+            {steps.length === 0
+              ? "Nothing to check"
+              : skipped.length === 0
+                ? "All checked"
+                : `Checked ${steps.length - skipped.length} of ${steps.length}`}
           </h2>
           <p className="text-muted-foreground">
             {steps.length === 0
               ? "Every key spec on this car is already yours."
-              : "Skipped specs stay as they were; check them again any time."}
+              : skipped.length === 0
+                ? `${steps.length === 1 ? "The key spec is" : `All ${steps.length} key specs are`} now yours.`
+                : `Skipped: ${skipped.join(", ")}. ${skipped.length === 1 ? "It stays as it was" : "They stay as they were"}; check again any time.`}
           </p>
+          {/* Straight on to the next car in check mode; replacing this entry, so Back returns
+              to where checking started rather than through every car checked. */}
+          {next && (
+            <Link
+              to="/listings/$listingId"
+              params={{ listingId: next.listingId }}
+              search={{ check: true }}
+              replace
+              className={buttonVariants({ className: "h-11 max-w-full" })}
+            >
+              <span className="truncate">Next car to check: {next.title}</span>
+              <ArrowRight data-icon="inline-end" aria-hidden />
+            </Link>
+          )}
         </div>
       )}
     </div>

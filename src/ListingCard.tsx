@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Ban, ImageOff } from "lucide-react";
+import { Ban, ImageOff, MapPin } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@/components/ui/badge";
@@ -177,6 +177,7 @@ export function ListingCard({
   preview = false,
   showTier = false,
   subgrid = false,
+  keyShortcuts,
   className,
 }: CardProps & {
   listing: BoardListing;
@@ -192,6 +193,8 @@ export function ListingCard({
   preview?: boolean;
   /** A lot or compact card whose parent spans two rows of the catalogue's grid as a subgrid. */
   subgrid?: boolean;
+  /** The keys that move the focused card on the board, for assistive tech (aria-keyshortcuts). */
+  keyShortcuts?: string;
 }) {
   const { specs } = listing;
   const { dealBreakers, checks } = evaluate(
@@ -334,6 +337,7 @@ export function ListingCard({
       draggable={false}
       onClick={() => openCar(listing.listingId)}
       data-car={listing.listingId}
+      aria-keyshortcuts={keyShortcuts}
       className={frame}
     >
       {card}
@@ -438,10 +442,12 @@ function Badges({ listing, home }: { listing: BoardListing; home?: Point | null 
         </Tooltip>
       )}
       {/* The country is enough to judge the trip at a glance; the place and distance
-          are on hover and on the car page. */}
+          are on hover and on the car page. The pin marks it as a place, so "AT" (Austria)
+          beside "MT" never reads as an automatic. */}
       {country && (
         <Tooltip>
           <TooltipTrigger render={<Badge variant="outline" />}>
+            <MapPin data-icon="inline-start" aria-hidden />
             <span aria-hidden>{country}</span>
             <span className="sr-only">Seller: {place}</span>
           </TooltipTrigger>
@@ -456,7 +462,8 @@ function Badges({ listing, home }: { listing: BoardListing; home?: Point | null 
 // The title sits right below, so the panel only states what is missing.
 export function NoPhoto({ className, label = "No photo saved" }: { className?: string; label?: string }) {
   return (
-    <div className={cn("flex size-full items-center justify-center gap-2 text-sm text-muted-foreground", className)}>
+    // Ink at 75%, not muted grey: grey on the photo box's fill is under 4.5:1.
+    <div className={cn("flex size-full items-center justify-center gap-2 text-sm text-foreground/75", className)}>
       <ImageOff className="size-4" aria-hidden />
       {label}
     </div>

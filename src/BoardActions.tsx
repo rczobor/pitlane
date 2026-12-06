@@ -1,4 +1,4 @@
-import { ArrowDownUp, ChevronDown, ChevronUp, Ellipsis, Flag, ImageOff, Trash2 } from "lucide-react";
+import { ArrowDownUp, ChevronDown, ChevronUp, Columns3, Ellipsis, Flag, ImageOff, Trash2 } from "lucide-react";
 import type { SyntheticEvent } from "react";
 import { ordinal } from "./boardOrder";
 import { type BoardListing, formatPrice, type Tier, tiers } from "./format";
@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-export type CarAction = "move" | "markRemoved" | "remove";
+export type CarAction = "move" | "compare" | "markRemoved" | "remove";
 
 // A car's actions, beside its link (a link cannot hold a button). Presses stop here so they
 // never start a drag; React events from the menu's portal bubble through here too.
@@ -40,7 +40,11 @@ export function CardMenu({
               size="icon-sm"
               aria-label={`Actions for ${listing.title}`}
               // Over a card: shown on hover or focus where there is a mouse; always on touch screens.
+              // 28px on screen, a 44px tap on touch screens, where it is the way to move a car
+              // without a long press. Not with a mouse: the box would reach into the card's
+              // corner while the button is still hidden.
               className={cn(
+                "any-pointer-coarse:touch-target",
                 !shown &&
                   "shadow-sm opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 any-pointer-coarse:opacity-100",
               )}
@@ -53,6 +57,10 @@ export function CardMenu({
           <DropdownMenuItem onClick={() => onAction("move")}>
             <ArrowDownUp aria-hidden />
             Move to…
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAction("compare")}>
+            <Columns3 aria-hidden />
+            Compare with others
           </DropdownMenuItem>
           {canMarkRemoved && listing.status !== "removed" && (
             <DropdownMenuItem onClick={() => onAction("markRemoved")}>
@@ -71,6 +79,8 @@ export function CardMenu({
   );
 }
 
+const stepButton = "h-11 data-disabled:pointer-events-none data-disabled:opacity-50";
+
 // The touch and keyboard way to move a car: pick its tier, then its place in that tier. The
 // sheet stays open, so a car can go to A and then up two places. Only the person moves cars.
 export function MoveSheet({
@@ -83,6 +93,8 @@ export function MoveSheet({
   onOpenChange,
   onTier,
   onStep,
+  wide,
+  announcement,
 }: {
   car: BoardListing | undefined;
   model?: string;
@@ -94,6 +106,10 @@ export function MoveSheet({
   onOpenChange: (open: boolean) => void;
   onTier: (tier: Tier) => void;
   onStep: (delta: -1 | 1) => void;
+  /** The catalogue (tiers by ↑/↓, places by ←/→) rather than the phone stack. */
+  wide: boolean;
+  /** The last move, read out from inside the sheet: a modal hides live regions behind it. */
+  announcement: string;
 }) {
   const name = model ?? car?.title ?? "car";
   return (
@@ -139,11 +155,12 @@ export function MoveSheet({
             </div>
             <h3 className="border-b pb-2 font-semibold">Position in {tierName(tier)}</h3>
             <div className="flex items-center gap-2 pt-3">
-              <Button variant="outline" className="h-11" disabled={index === 0} onClick={() => onStep(-1)}>
+              {/* Focusable at the ends of the tier, so focus stays in the sheet. */}
+              <Button variant="outline" className={stepButton} disabled={index === 0} focusableWhenDisabled onClick={() => onStep(-1)}>
                 <ChevronUp data-icon="inline-start" aria-hidden />
                 Up
               </Button>
-              <Button variant="outline" className="h-11" disabled={index >= count - 1} onClick={() => onStep(1)}>
+              <Button variant="outline" className={stepButton} disabled={index >= count - 1} focusableWhenDisabled onClick={() => onStep(1)}>
                 <ChevronDown data-icon="inline-start" aria-hidden />
                 Down
               </Button>
@@ -153,6 +170,13 @@ export function MoveSheet({
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
               Or drag the car: press and hold it, then move it.
+            </p>
+            {/* Only where there is a keyboard to press them. */}
+            <p className="mt-1 hidden text-sm text-muted-foreground [@media(hover:hover)]:block">
+              With a car focused on the board, {wide ? "Alt+Shift+↑/↓ moves it a tier and Alt+Shift+←/→ a place." : "Alt+Shift+↑/↓ moves it a place."}
+            </p>
+            <p aria-live="polite" className="sr-only">
+              {announcement}
             </p>
           </div>
         )}

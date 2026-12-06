@@ -277,6 +277,17 @@
   font-stretch: 68%;
 }
 
+/* A small control that stays small on screen but takes a 44px tap: an invisible box centred
+   on it, never smaller than the control. Insets in % resolve against the control's own size. */
+@utility touch-target {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2));
+  }
+}
+
 @layer base {
   html {
     color-scheme: light dark;

@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import {
@@ -49,6 +49,7 @@ export function RemoveCarDialog({
   onOpenChange,
   onLeaving,
   onRemoved,
+  finalFocus,
 }: {
   kind?: CarExit;
   car: RemovableCar | null;
@@ -57,6 +58,8 @@ export function RemoveCarDialog({
   /** Set before a removal is sent and cleared if it fails: the car's queries turn null before it resolves. */
   onLeaving?: (leaving: boolean) => void;
   onRemoved?: () => Promise<void> | void;
+  /** Where focus goes on closing; by default back to what opened the dialog. */
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
 }) {
   const remove = useMutation(api.board.remove);
   const markRemoved = useMutation(api.board.markRemoved);
@@ -91,7 +94,7 @@ export function RemoveCarDialog({
         onOpenChange(next);
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{text.title}</AlertDialogTitle>
           <AlertDialogDescription>

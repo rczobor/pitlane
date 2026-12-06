@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { version as extensionVersion } from "../extension/manifest.json";
+import { useTitle } from "./useTitle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,9 +27,15 @@ const assistantsLink = (
     Claude or ChatGPT
   </Link>
 );
+const shareLink = (
+  <Link to="/add" hash="phone" className="text-foreground underline underline-offset-4">
+    share a listing to Pitlane
+  </Link>
+);
 
 export function AddCars() {
   const url = useQuery(api.mcp.serverUrl);
+  useTitle("Add cars");
   return (
     <main className="px-4 pb-16 sm:px-8">
       <div className="max-w-3xl">
@@ -38,17 +45,18 @@ export function AddCars() {
         </Link>
         <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Add cars</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          {/* Names the parts in the order they show: phones put the assistants first. */}
+          {/* Names the parts in the order they show: phones put the assistants first, then sharing,
+              and the extension last. */}
           <span className="max-sm:hidden">
             Two ways to get cars onto your board: save them yourself with the {extensionLink}, or let {assistantsLink}{" "}
-            do it.
+            do it. Both read the listing in your own browser.
           </span>
           <span className="sm:hidden">
-            Two ways to get cars onto your board: let {assistantsLink} save them, or save them yourself with the{" "}
-            {extensionLink}.
+            Let {assistantsLink} save cars to your board, or {shareLink} from an Android phone and capture it later. On
+            a computer the {extensionLink} saves them too; it and the assistants read the listing in your own browser.
           </span>{" "}
-          Both read the listing in your own browser. New cars land in Watching; only you move them between
-          tiers.
+          New cars land in Watching; only you move them between tiers.
+          <span className="max-sm:hidden"> On an Android phone you can also {shareLink} and capture it later.</span>
         </p>
         <p className="mt-2 max-w-prose">For now only the board's owner can add cars.</p>
 
@@ -191,6 +199,28 @@ export function AddCars() {
                 .
               </p>
             </section>
+          </Part>
+
+          {/* Between the two on phones, where it is used; last on computers. */}
+          <Part
+            id="phone"
+            title="Share from your phone"
+            intro="Installed as an app, Pitlane shows up in the phone's share sheet. A shared car already on your board opens; a new one, once you save it, waits at the top of the board until an assistant or the extension captures it."
+            requirement="Needs Chrome on Android. iPhones can't share to web apps, so there Pitlane is a home-screen app only."
+          >
+            <Guide id="install-app" title="Install the app">
+              <Step>Open Pitlane in Chrome on your phone.</Step>
+              <Step>
+                In Chrome's <Menu>⋮</Menu> menu, choose <Menu>Add to Home screen</Menu>, then <Menu>Install</Menu>.
+              </Step>
+              <Step>
+                On a listing, in the listing site's app or in your browser, choose <Menu>Share</Menu>, then{" "}
+                <Menu>Pitlane</Menu>, then <Menu>Save for capture</Menu>.
+              </Step>
+              <Step>
+                Capture it from the board: ask {assistantsLink}, or open it on a computer with the {extensionLink}.
+              </Step>
+            </Guide>
           </Part>
         </div>
       </div>

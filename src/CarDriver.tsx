@@ -8,6 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { type BoardData, type BoardSpecs, formatDate, formatKm, formatPower, formatPrice, formatRegistration, type Tier, tiers } from "./format";
 import { PriceChange } from "./PriceChange";
+import { saving } from "./SaveFailure";
 import { ModelControl } from "./SpecEditor";
 import { useMoveListing } from "./Board";
 import { ordinal, rankBetween } from "./boardOrder";
@@ -47,7 +48,10 @@ export function CarDriver({
   const place = lane.findIndex((l) => l.listingId === car.listingId);
   const step = (by: -1 | 1) => {
     const [before, after] = by < 0 ? [lane[place - 2], lane[place - 1]] : [lane[place + 1], lane[place + 2]];
-    void move({ listingId: car.listingId, tier: car.tier, rank: rankBetween(before?.rank, after?.rank), after: before?.listingId ?? null });
+    void saving(
+      move({ listingId: car.listingId, tier: car.tier, rank: rankBetween(before?.rank, after?.rank), after: before?.listingId ?? null }),
+      "the move",
+    );
   };
   const label = tierName(car.tier);
 
@@ -130,7 +134,7 @@ export function CarDriver({
         value={[car.tier]}
         onValueChange={(value) => {
           const tier = tiers.find((t) => t.tier === value[0])?.tier;
-          if (tier) void move({ listingId: car.listingId, tier, rank: Date.now() });
+          if (tier) void saving(move({ listingId: car.listingId, tier, rank: Date.now() }), "the tier");
         }}
         // The slab beside the price carries the colour; the control only marks the choice.
         className="mt-4 grid w-full grid-cols-[1fr_1fr_1fr_2fr_2fr] gap-1.5"
@@ -176,8 +180,10 @@ function TierPosition({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:h-11"
+          // Stays focusable at the end of the tier, so focus is not dropped to the page top.
+          className="max-sm:h-11 data-disabled:pointer-events-none data-disabled:opacity-50"
           disabled={place === 0}
+          focusableWhenDisabled
           aria-label={`Move up in ${tierName(tier)}`}
           onClick={() => onStep(-1)}
         >
@@ -187,8 +193,9 @@ function TierPosition({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:h-11"
+          className="max-sm:h-11 data-disabled:pointer-events-none data-disabled:opacity-50"
           disabled={place === count - 1}
+          focusableWhenDisabled
           aria-label={`Move down in ${tierName(tier)}`}
           onClick={() => onStep(1)}
         >
