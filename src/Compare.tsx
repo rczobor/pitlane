@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { ArrowLeft, Ban, X } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { api } from "../convex/_generated/api";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
@@ -115,6 +115,19 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
     );
   const add = (id: string) => onChange([...cars.map((c) => c.listingId), id]);
   const remove = (id: string) => onChange(cars.filter((c) => c.listingId !== id).map((c) => c.listingId));
+  // The pressed Remove goes with its column. Once the address change has removed it, focus the
+  // Remove now in its place, or the picker. An effect, as the router renders the change later.
+  const table = useRef<HTMLTableElement>(null);
+  const focusAt = useRef<number | null>(null);
+  const shown = cars.map((c) => c.listingId).join();
+  useEffect(() => {
+    const index = focusAt.current;
+    if (index === null) return;
+    focusAt.current = null;
+    const buttons = table.current?.querySelectorAll<HTMLElement>("thead button");
+    (buttons?.[Math.min(index, buttons.length - 1)] ??
+      document.querySelector<HTMLElement>('select[aria-label="Add a car to compare"]'))?.focus();
+  }, [shown]);
 
   if (board.listings.length === 0) {
     return <p className="mt-6 text-muted-foreground">Add cars to the board to compare them.</p>;
@@ -298,6 +311,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
     // widening the page.
     <div className="relative mt-6 overflow-x-auto">
       <table
+        ref={table}
         className="w-full table-fixed border-separate border-spacing-0 text-sm"
         style={stacked ? undefined : { minWidth: `${8 + columns * 12}rem` }}
       >
@@ -337,16 +351,9 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                     variant="ghost"
                     size="sm"
                     className="-ml-2.5"
-                    onClick={(event) => {
-                      const table = event.currentTarget.closest("table");
-                      const index = cars.indexOf(car);
+                    onClick={() => {
+                      focusAt.current = cars.indexOf(car);
                       remove(car.listingId);
-                      // The pressed button goes with its column: focus the next car's Remove, or the picker.
-                      requestAnimationFrame(() => {
-                        const buttons = table?.querySelectorAll<HTMLElement>("thead button");
-                        (buttons?.[Math.min(index, buttons.length - 1)] ??
-                          document.querySelector<HTMLElement>('select[aria-label="Add a car to compare"]'))?.focus();
-                      });
                     }}
                   >
                     <X data-icon="inline-start" aria-hidden />
