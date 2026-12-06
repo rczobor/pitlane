@@ -178,7 +178,10 @@ declare module "@tanstack/react-router" {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* Reads VITE_CLERK_PUBLISHABLE_KEY. */}
-    <ClerkProvider appearance={{ theme: shadcn }} afterSignOutUrl="/">
+    {/* The shadcn theme's own layer name doesn't reach the hosted sign-in styles, which then
+        sit outside every layer and beat the theme's classes (a grey, disabled-looking email
+        field). Named here, they land in Tailwind's components layer, under its utilities. */}
+    <ClerkProvider appearance={{ theme: shadcn, cssLayerName: "components" }} afterSignOutUrl="/">
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
         {/* Not instant: cards are dense with tooltips, and passing over a card should not open one.
             Once one is open, its neighbours open at once, so reading a ledger stays quick. */}
