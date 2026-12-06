@@ -101,8 +101,9 @@ function SignedIn() {
           {festive.active && <Tree />}
         </div>
         {/* Phones show the icons only; the labels stay for screen readers. Each icon takes a
-            44px tap (touch-target), so phones space them wider to keep those from overlapping. */}
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1 max-sm:gap-4">
+            44px tap (touch-target). Neighbours' tap boxes overlap by about 2px across the 4px
+            gap: wider spacing wrapped the header onto two rows on 360–375px phones in season. */}
+        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
           <Link
             to="/add"
             className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}

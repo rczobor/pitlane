@@ -249,7 +249,8 @@ function Photo({ listing }: { listing: BoardListing }) {
         />
       ) : (
         // The card shows no model, so the panel names the car (screen readers hear the title once, below).
-        <span className="flex flex-col items-center gap-1.5 px-8 text-center text-[0.8125rem] font-medium">
+        // Ink at 75%, not muted grey: grey on the panel's fill is under 4.5:1.
+        <span className="flex flex-col items-center gap-1.5 px-8 text-center text-[0.8125rem] font-medium text-foreground/75">
           <ImageOff className="size-5.5" aria-hidden />
           <span aria-hidden className="line-clamp-2 text-sm font-semibold text-foreground">
             {listing.title}
