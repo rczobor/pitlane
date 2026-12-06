@@ -45,6 +45,8 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
   // Flush on leaving the page, so a note typed just before navigating is not lost. The page is
   // gone by the time it answers, so a refusal shows as the app-wide message.
   const flush = useEffectEvent(() => {
+    // The debounce would otherwise send the same note again after the page has gone.
+    clearTimeout(timer.current);
     const value = pending.current;
     if (value !== null && value !== notes) void saving(setNotes({ listingId, notes: value }), "the note");
   });
