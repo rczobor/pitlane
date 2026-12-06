@@ -9,7 +9,7 @@ import { keyStep } from "./boardOrder";
 import { CardMenu } from "./BoardActions";
 import { type BoardListing, formatKm, formatPrice, type KeySpecDef, type Tier, tiers } from "./format";
 import { InkMark, SpecMarks } from "./KeySpecLedger";
-import { carPhotoTransition, openCar, priceChange, RemovedBand, useOpenedCar } from "./ListingCard";
+import { carPhotoTransition, openCar, priceChange, RemovedBand, TakeLines, useOpenedCar } from "./ListingCard";
 import { PriceChange } from "./PriceChange";
 import { cardSnow } from "./Festive";
 import { resizedPhoto } from "./resizedPhoto";
@@ -19,9 +19,10 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * The board under 640px: one card per car in rank order, each a full-width photo with the
- * price, mileage and key specs under it (owner's call, 2026-11-22: the photo decides at a
- * glance; the car page has the rest).
+ * The board under 640px: one card per car in rank order. Down to B each is a full-width
+ * photo with the price, mileage and key specs under it (owner's call, 2026-11-22: the photo
+ * decides at a glance; the car page has the rest), and an S car adds the owner's take.
+ * Watching and Rejected are rows with a thumbnail (owner's call, 2026-12-06).
  */
 export function Tower({
   view,
@@ -81,7 +82,8 @@ function TowerSector({
       </div>
       <div
         className={cn(
-          "mt-2 flex flex-col gap-3 rounded-md transition-colors",
+          "mt-2 flex flex-col rounded-md transition-colors",
+          rowTier(tier) ? "gap-1.5" : "gap-3",
           // The sector a dragged car would land in tints.
           target && "bg-foreground/9",
         )}
@@ -102,6 +104,10 @@ function TowerSector({
 }
 
 type RowProps = { view: TierViewProps; specDefs: KeySpecDef[] };
+
+// Below B a car is a row with a thumbnail, as in the catalogue: these tiers hold the most
+// cars and the least decided ones, and full photos made them most of the scroll.
+const rowTier = (tier: Tier) => tier === "watching" || tier === "rejected";
 
 // A long press lifts the card to drag it up or down the board; Alt+Shift+↑/↓ moves the focused car
 // one place, into the next tier at a sector's edge.
@@ -151,7 +157,25 @@ function TowerCard({
     listing.modelId,
   );
   const overMileage = checks.some((c) => c.kind === "mileage" && c.status === "missed");
-  const snow = cardSnow(listing.listingId);
+  // By the car's own tier, not the section it is dragged through: its slot then keeps its
+  // size, and the board does not shift under the finger as it changes tier.
+  const row = rowTier(listing.tier);
+  const snow = row ? undefined : cardSnow(listing.listingId);
+  const lot = (
+    // The car's lot number, as the catalogue shows it.
+    <span className="condensed text-base font-bold text-muted-foreground tabular-nums">
+      {view.lots.get(listing.listingId)}
+      <span className="sr-only">.</span>
+    </span>
+  );
+  const mileage = (
+    <span className={cn("condensed ml-auto font-bold whitespace-nowrap tabular-nums", row ? "text-[0.9375rem]" : "text-[1.0625rem]")}>
+      {formatKm(specs.mileageKm)}
+      {overMileage && <InkMark mark="mileage" className="ml-1 align-[2px]" />}
+    </span>
+  );
+  const marks = <SpecMarks specs={listing.keySpecs} defs={specDefs} modelId={listing.modelId} />;
+  const confirm = toConfirm !== undefined && <span className="text-xs leading-tight font-semibold">{toConfirm} to confirm</span>;
   return (
     <div
       ref={cardRef}
@@ -176,37 +200,59 @@ function TowerCard({
         aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
         className="block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
-        <Photo listing={listing} />
-        <span className="flex flex-col gap-2 px-3 pt-2.5 pb-3">
-          {/* Wraps rather than clipping the mileage beside a long price and its chip. */}
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* The car's lot number, as the catalogue shows it. */}
-            <span className="condensed text-base font-bold text-muted-foreground tabular-nums">
-              {view.lots.get(listing.listingId)}
-              <span className="sr-only">.</span>
+        {row ? (
+          // The thumbnail is too small to name the car, so the row does; the title stays for
+          // screen readers and find-in-page.
+          <span className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-2">
+            <Photo listing={listing} small />
+            <span className="flex min-w-0 flex-col gap-1.5">
+              {/* The menu sits over this line's end. */}
+              <span className="flex items-baseline gap-x-2 pr-9">
+                {lot}
+                <span className="condensed truncate text-[1.0625rem] leading-tight font-bold">{modelName ?? listing.title}</span>
+                {modelName && <span className="sr-only">: {listing.title}</span>}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="condensed text-[1.375rem] leading-none font-extrabold tabular-nums">{formatPrice(listing.price)}</span>
+                <PriceNote listing={listing} />
+                {mileage}
+              </span>
             </span>
-            <span className="condensed text-[1.625rem] leading-none font-extrabold tabular-nums">{formatPrice(listing.price)}</span>
-            <PriceNote listing={listing} />
-            <span className="condensed ml-auto text-[1.0625rem] font-bold whitespace-nowrap tabular-nums">
-              {formatKm(specs.mileageKm)}
-              {overMileage && <InkMark mark="mileage" className="ml-1 align-[2px]" />}
+            <span className="col-span-2 flex flex-col gap-1.5 empty:hidden">
+              {marks}
+              {confirm}
             </span>
           </span>
-          <SpecMarks specs={listing.keySpecs} defs={specDefs} modelId={listing.modelId} />
-          {toConfirm !== undefined && <span className="text-xs leading-tight font-semibold">{toConfirm} to confirm</span>}
-          {/* The title and model name the car for screen readers and find-in-page; the card shows the photo. */}
-          <span className="sr-only">
-            {modelName && `${modelName}: `}
-            {listing.title}
-          </span>
-        </span>
+        ) : (
+          <>
+            <Photo listing={listing} />
+            <span className="flex flex-col gap-2 px-3 pt-2.5 pb-3">
+              {/* Wraps rather than clipping the mileage beside a long price and its chip. */}
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {lot}
+                <span className="condensed text-[1.625rem] leading-none font-extrabold tabular-nums">{formatPrice(listing.price)}</span>
+                <PriceNote listing={listing} />
+                {mileage}
+              </span>
+              {marks}
+              {confirm}
+              {/* Your own words on the cars at the top of the board. */}
+              {listing.tier === "S" && <TakeLines listing={listing} className="mt-1" />}
+              {/* The title and model name the car for screen readers and find-in-page; the card shows the photo. */}
+              <span className="sr-only">
+                {modelName && `${modelName}: `}
+                {listing.title}
+              </span>
+            </span>
+          </>
+        )}
       </Link>
       {!lifted && (
         <CardMenu
           listing={listing}
           canMarkRemoved={view.canMarkRemoved}
           onAction={(action) => view.onAction(listing, action)}
-          className="absolute top-2 right-2 z-2"
+          className={cn("absolute z-2", row ? "top-1.5 right-1.5" : "top-2 right-2")}
         />
       )}
     </div>
@@ -233,11 +279,16 @@ function PriceNote({ listing }: { listing: BoardListing }) {
   ) : null;
 }
 
-function Photo({ listing }: { listing: BoardListing }) {
+function Photo({ listing, small = false }: { listing: BoardListing; /** A row's thumbnail. */ small?: boolean }) {
   const removed = listing.status === "removed";
   const opened = useOpenedCar(listing.listingId);
   return (
-    <span className="relative flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-muted text-muted-foreground">
+    <span
+      className={cn(
+        "relative flex w-full items-center justify-center overflow-hidden bg-muted text-muted-foreground",
+        small ? "aspect-[4/3] rounded-xs" : "aspect-[3/2]",
+      )}
+    >
       {listing.coverUrl ? (
         <img
           {...resizedPhoto(listing.coverUrl, 640, 1280)}
@@ -247,6 +298,11 @@ function Photo({ listing }: { listing: BoardListing }) {
           style={opened ? carPhotoTransition : undefined}
           className={cn("size-full object-cover", removed && "grayscale")}
         />
+      ) : small ? (
+        <span className="flex flex-col items-center gap-1 text-xs text-foreground/75">
+          <ImageOff className="size-4" aria-hidden />
+          No photo
+        </span>
       ) : (
         // The card shows no model, so the panel names the car (screen readers hear the title once, below).
         // Ink at 75%, not muted grey: grey on the panel's fill is under 4.5:1.
@@ -260,7 +316,7 @@ function Photo({ listing }: { listing: BoardListing }) {
       )}
       {removed && (
         <span className="absolute inset-x-0 bottom-0">
-          <RemovedBand removedAt={listing.removedAt} />
+          <RemovedBand removedAt={listing.removedAt} size={small ? "sm" : "md"} />
         </span>
       )}
     </span>
