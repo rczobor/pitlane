@@ -31,6 +31,8 @@ export default defineSchema({
     removedAt: v.optional(v.number()),
     // A re-check that could not read the page. Never taken to mean the ad is gone.
     lastFailedCheckAt: v.optional(v.number()),
+    // When the current run of failed re-checks began; the longer it runs, the longer the wait.
+    failingSince: v.optional(v.number()),
     failureReason: v.optional(v.string()),
     // The seller's location as coordinates: null when the geocoder found nothing, unset
     // until it has been looked up. `geoPending` queues the lookup (convex/geo.ts).

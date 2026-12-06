@@ -100,7 +100,15 @@ export const putBack = mutation({
     const listing = (await ctx.db.get("listings", listingId))!;
     if (listing.status !== "removed") return;
     const now = Date.now();
-    await ctx.db.patch("listings", listingId, { status: "available", removedAt: undefined, lastChangedAt: now });
+    // Failures from before it was removed say nothing about the ad now.
+    await ctx.db.patch("listings", listingId, {
+      status: "available",
+      removedAt: undefined,
+      lastChangedAt: now,
+      lastFailedCheckAt: undefined,
+      failingSince: undefined,
+      failureReason: undefined,
+    });
     await ctx.db.insert("snapshots", { listingId, capturedAt: now, capturedBy: "web", status: "available", data: listing.current });
   },
 });

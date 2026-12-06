@@ -1,6 +1,7 @@
 import type { Infer } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { keySpec } from "./validators";
+import { takesValue } from "../shared/fit";
 
 type KeySpec = Infer<typeof keySpec>;
 
@@ -17,7 +18,7 @@ export function applicableSpecs(specs: KeySpec[], modelId: string | undefined) {
   return specs.filter((spec) => spec.models.length === 0 || (modelId !== undefined && spec.models.includes(modelId)));
 }
 
-// The user's value wins. Otherwise a spec counts as present when the listing names it
+// The user's value wins while the spec still takes it. Otherwise a spec counts as present when the listing names it
 // (a check by its own name, a choice by the choice's name). Absence in the text is
 // never read as "no": listings often leave options out. A choice name shared by two
 // specs (exterior colour and interior accent both offer "Guards Red") cannot tell
@@ -33,7 +34,7 @@ export function resolveSpecs(board: Doc<"boards">, item: Doc<"boardItems">, list
   return applicableSpecs(specs, item.modelId).map((spec) => {
     const base = { id: spec.id, name: spec.name, kind: spec.kind };
     const own = item.specValues?.[spec.id];
-    if (own !== undefined) return { ...base, value: own, source: "you" as const };
+    if (own !== undefined && takesValue(spec, own)) return { ...base, value: own, source: "you" as const };
     const found =
       spec.kind === "check"
         ? mentions(text, spec.name)

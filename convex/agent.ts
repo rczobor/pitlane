@@ -39,10 +39,16 @@ export async function saveSnapshot(ctx: ActionCtx, owner: Owner, input: unknown)
   }
 }
 
-export const listListings = async (ctx: ActionCtx, boardId: Id<"boards">) =>
-  ok({ listings: await ctx.runQuery(internal.listings.listForBoard, { boardId }) });
+// Agents record listing facts; the user's own take on a car (notes, pros, cons) is not theirs
+// to read. The same agent reads seller-written pages, which could talk it into sending
+// whatever it holds elsewhere, such as the most the user would pay.
+const withoutTake = <T extends { notes: string; pros: string[]; cons: string[] }>({ notes: _, pros: __, cons: ___, ...facts }: T) =>
+  facts;
 
-// The listings due for a re-check, oldest first. Agents work through this list rather
+export const listListings = async (ctx: ActionCtx, boardId: Id<"boards">) =>
+  ok({ listings: (await ctx.runQuery(internal.listings.listForBoard, { boardId })).map(withoutTake) });
+
+// The listings due for a re-check, least recently tried first. Agents work through this list rather
 // than choosing what to fetch, so the app sets the pace.
 export const listDue = async (ctx: ActionCtx, boardId: Id<"boards">) =>
   ok({ due: await ctx.runQuery(internal.listings.listDue, { boardId, now: Date.now() }) });
@@ -55,7 +61,7 @@ export async function listPendingCaptures(ctx: ActionCtx, boardId: Id<"boards">)
 
 export async function getListing(ctx: ActionCtx, boardId: Id<"boards">, listingId: string) {
   const listing = await ctx.runQuery(internal.listings.getForBoard, { boardId, listingId });
-  return listing ? ok(listing) : { status: 404, body: { error: "Listing not found" } };
+  return listing ? ok(withoutTake(listing)) : { status: 404, body: { error: "Listing not found" } };
 }
 
 const ok = (body: unknown): Result => ({ status: 200, body });

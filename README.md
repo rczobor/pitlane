@@ -57,7 +57,9 @@ blocked page load is never recorded as "removed".
 **Key specs are the user's call.** A board defines the models it tracks and the
 key specs that decide a car's tier (PDLS+, seats, gearbox, colour, …), with
 preferred values per model. A spec the listing text names shows as an unconfirmed
-suggestion; only values the user confirms count towards a car's fit.
+suggestion; only values the user confirms count towards a car's fit. A confirmed value the
+spec no longer takes (its type changed, or the choice was removed) stops counting, and comes
+back if the spec takes it again.
 
 **The capturing agent translates the seller's description** into English and saves
 it beside the original, so no translation service is needed. A translation does not
@@ -65,7 +67,8 @@ count as a change, and a capture without one keeps the saved translation until t
 description itself changes.
 
 **Agents never move cars between tiers.** New listings land in Watching; tiers,
-notes and pros/cons are yours.
+notes and pros/cons are yours. Agents cannot read notes, pros or cons either: the same agent
+reads pages that sellers write, which could talk it into sending them elsewhere.
 
 **Deleting a car from the board is the user's call too,** and only the web app offers it. It
 deletes the car's tier, notes and key-spec values; the listing's history and
@@ -88,7 +91,8 @@ queued again within the hour.
 
 **Locations come from OpenStreetMap; maps come from Mapbox.** A seller's postcode
 and city (plus the country, when the listing shows it) are turned into coordinates
-by OpenStreetMap's Nominatim. Unlike Mapbox's free geocoding, its results may be
+by OpenStreetMap's Nominatim. A capture without the country (the extension never reads
+one) keeps the saved country while the location is unchanged. Unlike Mapbox's free geocoding, its results may be
 stored. One queue, run every minute, looks up new or moved sellers at no more than
 one request per second, as Nominatim's usage policy asks. A listing saved before
 this existed is located on its next re-check. Distances are straight lines from
@@ -190,7 +194,9 @@ Tools: `save_listing`, `mark_listing_removed`, `list_due_rechecks`,
 
 To re-check, ask Claude to "re-check my Pitlane listings": it asks for the due
 list, opens each page and saves it again. A listing is due a day after its last
-check; a page that failed to load is retried after six hours.
+check; a page that failed to load is retried after six hours, and less often the longer it
+keeps failing (after as long as it has been failing, up to a week). The due list puts the least
+recently tried listings first, so failing pages never crowd out the rest.
 
 ### Chrome extension
 

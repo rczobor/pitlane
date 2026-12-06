@@ -115,7 +115,7 @@ function createServer(ctx: ActionCtx, owner: Owner) {
     {
       title: "List due re-checks",
       description: [
-        "The saved listings that are due for a re-check, oldest first (at most 10).",
+        "The saved listings that are due for a re-check, least recently tried first (at most 10).",
         "Open each one and save it again with save_listing and recheck: true. If the page says the ad is gone, use mark_listing_removed.",
         "If the page did not load or looked blocked, use report_check_failed instead.",
         "Only re-check listings from this list.",
