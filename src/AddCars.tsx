@@ -27,6 +27,11 @@ const assistantsLink = (
     Claude or ChatGPT
   </Link>
 );
+const shareLink = (
+  <Link to="/add" hash="phone" className="text-foreground underline underline-offset-4">
+    share a listing to Pitlane
+  </Link>
+);
 
 export function AddCars() {
   const url = useQuery(api.mcp.serverUrl);
@@ -40,21 +45,18 @@ export function AddCars() {
         </Link>
         <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Add cars</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          {/* Names the parts in the order they show: phones put the assistants first. */}
+          {/* Names the parts in the order they show: phones put the assistants first, then sharing,
+              and the extension last. */}
           <span className="max-sm:hidden">
             Two ways to get cars onto your board: save them yourself with the {extensionLink}, or let {assistantsLink}{" "}
-            do it.
+            do it. Both read the listing in your own browser.
           </span>
           <span className="sm:hidden">
-            Two ways to get cars onto your board: let {assistantsLink} save them, or save them yourself with the{" "}
-            {extensionLink}.
+            Let {assistantsLink} save cars to your board, or {shareLink} from an Android phone and capture it later. On
+            a computer the {extensionLink} saves them too; it and the assistants read the listing in your own browser.
           </span>{" "}
-          Both read the listing in your own browser. New cars land in Watching; only you move them between
-          tiers. On an Android phone you can also{" "}
-          <Link to="/add" hash="phone" className="text-foreground underline underline-offset-4">
-            share a listing to Pitlane
-          </Link>{" "}
-          and capture it later.
+          New cars land in Watching; only you move them between tiers.
+          <span className="max-sm:hidden"> On an Android phone you can also {shareLink} and capture it later.</span>
         </p>
         <p className="mt-2 max-w-prose">For now only the board's owner can add cars.</p>
 
