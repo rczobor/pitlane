@@ -325,7 +325,11 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                   <Link
                     to="/listings/$listingId"
                     params={{ listingId: car.listingId }}
-                    className="line-clamp-2 leading-tight font-medium underline-offset-4 hover:underline"
+                    // Three lines in a phone's narrow column, so the trim words after the model survive.
+                    className={cn(
+                      stacked ? "line-clamp-3" : "line-clamp-2",
+                      "leading-tight font-medium underline-offset-4 hover:underline",
+                    )}
                   >
                     {car.title}
                   </Link>
@@ -439,8 +443,9 @@ function FitCell({ car, result }: { car: BoardListing; result: ReturnType<typeof
   if (total === 0 && dealBreakers.length === 0) return <span className="text-muted-foreground">No criteria set</span>;
   return (
     <div className="space-y-1">
+      {/* Set like the numbers at the top of the table. */}
       {total > 0 && (
-        <p className="font-semibold">
+        <p className="condensed text-lg leading-none font-semibold">
           {met} of {total} met
         </p>
       )}
