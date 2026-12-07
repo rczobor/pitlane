@@ -12,7 +12,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
-import { lazy, type ReactNode, Suspense, useCallback, useId, useRef, useState } from "react";
+import { lazy, type ReactNode, type RefObject, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../convex/_generated/api";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -41,13 +41,18 @@ const SellerMap = lazy(() => import("./SellerMap"));
 
 type Car = NonNullable<FunctionReturnType<typeof api.board.listing>>;
 
+// A step between cars with the page's arrows: the car it goes to, and the arrow it was taken with.
+export type CarStep = { to: string; by: "previous" | "next" };
+
 export function ListingRoute() {
   const { listingId } = useParams({ from: "/app/listings/$listingId" });
+  // Outlives each car's page, so the next one can put focus back on the arrow just used.
+  const steppedRef = useRef<CarStep | null>(null);
   // Keyed so check mode, open editors and unsaved notes never carry over to another car.
-  return <ListingPage key={listingId} listingId={listingId} />;
+  return <ListingPage key={listingId} listingId={listingId} steppedRef={steppedRef} />;
 }
 
-export function ListingPage({ listingId }: { listingId: string }) {
+export function ListingPage({ listingId, steppedRef }: { listingId: string; steppedRef: RefObject<CarStep | null> }) {
   const listing = useQuery(api.board.listing, { listingId });
   // Model and key-spec definitions live on the board; this shares the board's subscription.
   const board = useQuery(api.board.get);
@@ -97,7 +102,7 @@ export function ListingPage({ listingId }: { listingId: string }) {
       board={board}
       distance={formatDistance(board?.home, listing.geo)}
       onLeaving={setLeaving}
-      steps={<CarSteps board={board} listingId={listingId} />}
+      steps={<CarSteps board={board} listingId={listingId} steppedRef={steppedRef} />}
       checking={check === true}
       onChecking={setChecking}
       nextToCheck={nextCar && { listingId: nextCar.listingId, title: nextCar.title }}
@@ -107,7 +112,27 @@ export function ListingPage({ listingId }: { listingId: string }) {
 
 // Previous and next car in the board's order, as the board was last shown (its filter kept),
 // so the cars can be gone through one after another without the board in between.
-function CarSteps({ board, listingId }: { board: BoardData | null; listingId: string }) {
+export function CarSteps({
+  board,
+  listingId,
+  steppedRef,
+}: {
+  board: BoardData | null;
+  listingId: string;
+  steppedRef: RefObject<CarStep | null>;
+}) {
+  const nav = useRef<HTMLElement>(null);
+  // Each car's page is built anew, which drops focus to the page top on every step. The arrow
+  // just used takes it back (the other one when this car is at that end of the board), unless
+  // focus moved on while the car loaded.
+  useEffect(() => {
+    const step = steppedRef.current;
+    steppedRef.current = null;
+    const focused = document.activeElement;
+    if (step?.to !== listingId || (focused && focused !== document.body)) return;
+    const arrows = [...(nav.current?.querySelectorAll<HTMLElement>("a[data-step]") ?? [])];
+    (arrows.find((arrow) => arrow.dataset.step === step.by) ?? arrows[0])?.focus({ preventScroll: true });
+  }, [steppedRef, listingId]);
   const current = board?.listings.find((l) => l.listingId === listingId);
   if (!board || !current) return null;
   const { visible } = boardView(board, lastBoardSearch());
@@ -115,12 +140,16 @@ function CarSteps({ board, listingId }: { board: BoardData | null; listingId: st
   if (!previous && !next) return null;
   const name = (id: string) => board.listings.find((l) => l.listingId === id)?.title ?? "car";
   const arrow = "size-11 rounded-lg";
-  const step = (id: string | undefined, label: string, icon: ReactNode) =>
+  const step = (id: string | undefined, by: CarStep["by"], icon: ReactNode) =>
     id ? (
       <Link
         to="/listings/$listingId"
         params={{ listingId: id }}
-        aria-label={`${label}: ${name(id)}`}
+        aria-label={`${by === "previous" ? "Previous" : "Next"} car: ${name(id)}`}
+        data-step={by}
+        onClick={() => {
+          steppedRef.current = { to: id, by };
+        }}
         className={buttonVariants({ variant: "outline", size: "icon", className: arrow })}
       >
         {icon}
@@ -131,8 +160,8 @@ function CarSteps({ board, listingId }: { board: BoardData | null; listingId: st
       </span>
     );
   return (
-    <nav aria-label="Cars on the board" className="flex items-center gap-2">
-      {step(previous, "Previous car", <ChevronLeft aria-hidden />)}
+    <nav ref={nav} aria-label="Cars on the board" className="flex items-center gap-2">
+      {step(previous, "previous", <ChevronLeft aria-hidden />)}
       {/* The lot number in lap-board type, as the board numbers it; a car the view leaves out
           (just checked off the check view) has no lot there, so only the arrows show. */}
       {listed && (
@@ -147,7 +176,7 @@ function CarSteps({ board, listingId }: { board: BoardData | null; listingId: st
           </span>
         </span>
       )}
-      {step(next, "Next car", <ChevronRight aria-hidden />)}
+      {step(next, "next", <ChevronRight aria-hidden />)}
     </nav>
   );
 }
