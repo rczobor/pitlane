@@ -23,7 +23,7 @@ import { useMediaQuery } from "./useMediaQuery";
 import { useTitle } from "./useTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-export type BoardSearch = { model?: string; check?: true; removed?: true };
+export type BoardSearch = { model?: string; check?: true; removed?: true | "only" };
 
 // The filter the board was last shown with, so a car's page leads back to the same view.
 let lastSearch: BoardSearch = {};
@@ -39,7 +39,9 @@ const useWide = () => useMediaQuery("(min-width: 640px)");
 export function boardView(board: BoardData, { model, check, removed }: BoardSearch) {
   // One board for every model; picking a model shows that model's own tier list.
   const filter = model === "none" || board.models.some((m) => m.id === model) ? model : undefined;
-  const shown = removed ? board.listings : board.listings.filter((l) => l.status !== "removed");
+  const shown = removed === true
+    ? board.listings
+    : board.listings.filter((l) => l.status === (removed === "only" ? "removed" : "available"));
   const ofModel = filter ? shown.filter((l) => (l.modelId ?? "none") === filter) : shown;
   const visible = check ? ofModel.filter((l) => toCheck(l.keySpecs) > 0) : ofModel;
   return { filter, shown, ofModel, visible };
@@ -161,7 +163,7 @@ export function Board() {
       {/* The whole board shows no heading (the filters and tiers say what it is); screen
           readers still get one to land on. Filtered and empty boards show their own. */}
       {!filter && !check && !empty && <h1 className="sr-only">Your board</h1>}
-      {!empty && (board.models.length > 0 || board.keySpecs.length > 0 || hasRemoved(board.listings)) && (
+      {!empty && (board.models.length > 0 || board.keySpecs.length > 0 || removed || hasRemoved(board.listings)) && (
         <BoardFilters board={board} search={{ ...search, model: filter }} shown={shown} ofModel={ofModel} />
       )}
       {(filter || check) && (
@@ -204,7 +206,7 @@ export function Board() {
         </div>
       )}
       {/* Shared cars have no model or specs yet, so filtered views leave them out. */}
-      {!filter && !check && <PendingCaptures pending={pending} />}
+      {!filter && !check && removed !== "only" && <PendingCaptures pending={pending} />}
       {!filter && !check && !empty && !wide && (
         <p className="mb-3 text-[0.8125rem] text-muted-foreground">
           <b className="font-semibold text-foreground">{visible.length}</b> {visible.length === 1 ? "car" : "cars"} ranked
@@ -281,7 +283,7 @@ function BoardFilters({
       search: {
         ...(next.model && { model: next.model }),
         ...(next.check && { check: true }),
-        ...(next.removed && { removed: true }),
+        ...(next.removed && { removed: next.removed }),
       },
     });
   const nav = useRef<HTMLElement>(null);
@@ -293,7 +295,7 @@ function BoardFilters({
   const options = [
     { id: "all", label: "All models", count: shown.length },
     ...board.models.map((m) => ({ id: m.id, label: m.name, count: count(m.id) })),
-    ...(count("none") > 0 ? [{ id: "none", label: "No model", count: count("none") }] : []),
+    ...(selected === "none" || count("none") > 0 ? [{ id: "none", label: "No model", count: count("none") }] : []),
   ];
   const unchecked = ofModel.filter((l) => toCheck(l.keySpecs) > 0).length;
   const gone = board.listings.filter(
@@ -305,11 +307,12 @@ function BoardFilters({
     <nav
       ref={nav}
       aria-label="Filter the board"
-      className="mb-4 flex items-center gap-3 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black_92%,transparent)] sm:[mask-image:none]"
+      className="mb-4 flex flex-wrap items-center gap-3 pb-1"
     >
       {board.models.length > 0 && (
         <ToggleGroup
           aria-label="Model"
+          className="max-w-full overflow-x-auto"
           variant="outline"
           size="sm"
           value={[selected ?? "all"]}
@@ -329,7 +332,6 @@ function BoardFilters({
       )}
       {board.keySpecs.length > 0 && (
         <>
-          <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
           {/* Cars whose key specs still need a look at the photos; combines with the model. */}
           <Toggle
             variant="outline"
@@ -343,21 +345,24 @@ function BoardFilters({
           </Toggle>
         </>
       )}
-      {hasRemoved(board.listings) && (
-        <>
-          <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
-          {/* "Show" because a pressed filter chip otherwise reads as "only these cars". */}
-          <Toggle
-            variant="outline"
-            size="sm"
-            pressed={removed === true}
-            onPressedChange={(pressed) => go({ ...search, removed: pressed || undefined })}
-            className={chip}
-          >
-            Show removed
+      {(removed || hasRemoved(board.listings)) && (
+        <ToggleGroup
+          aria-label="Ad status"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[removed === "only" ? "removed" : removed ? "all" : "active"]}
+          onValueChange={([status]) => {
+            if (status) go({ ...search, removed: status === "removed" ? "only" : status === "all" ? true : undefined });
+          }}
+        >
+          <ToggleGroupItem value="active" className={chip}>Active</ToggleGroupItem>
+          <ToggleGroupItem value="all" className={chip}>All</ToggleGroupItem>
+          <ToggleGroupItem value="removed" className={chip}>
+            Removed
             <span className="tabular-nums opacity-75">{gone}</span>
-          </Toggle>
-        </>
+          </ToggleGroupItem>
+        </ToggleGroup>
       )}
     </nav>
   );

@@ -67,16 +67,17 @@ export function openCar(listingId: string) {
 export const useOpenedCar = (listingId: string) =>
   useSyncExternalStore(subscribeOpenedCar, () => openedCar === listingId);
 
-// A removed ad's pit board across the photo's foot, in opaque slab colours so it holds on any
+// A removed ad's pit board across the photo's foot, in plate colours so it holds on any
 // photo; the photo itself turns grey. The smallest thumbnails drop the date.
 export function RemovedBand({ removedAt, size = "md" }: { removedAt?: number; size?: "sm" | "md" }) {
   return (
     <span
       className={cn(
-        "condensed block w-full bg-slab text-center leading-none font-extrabold tracking-wide whitespace-nowrap text-slab-foreground uppercase",
-        size === "sm" ? "py-0.5 text-[0.625rem]" : "py-1 text-sm",
+        "condensed flex w-full items-center justify-center gap-1.5 bg-plate-foreground leading-none font-extrabold tracking-wide whitespace-nowrap text-plate uppercase",
+        size === "sm" ? "py-1 text-[0.625rem]" : "removed-band h-8 text-base",
       )}
     >
+      {size !== "sm" && <Ban aria-hidden className="size-4" strokeWidth={3} />}
       Ad removed
       {removedAt !== undefined && size !== "sm" && (
         <> {new Date(removedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</>
@@ -149,7 +150,7 @@ function Photo({
           draggable={false}
           loading="lazy"
           style={opened ? carPhotoTransition : undefined}
-          className={cn("absolute inset-0 size-full object-cover", removed && "grayscale")}
+          className={cn("absolute inset-0 size-full object-cover", removed && "brightness-65 grayscale")}
         />
       ) : small ? (
         <NoPhoto className="flex-col gap-1 text-xs" label="No photo" />

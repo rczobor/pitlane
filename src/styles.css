@@ -321,3 +321,11 @@ html[data-grabbing] [data-slot="tooltip-content"] {
   height: 100%;
   object-fit: cover;
 }
+
+.removed-band::before,
+.removed-band::after {
+  content: "";
+  flex: 1;
+  height: 100%;
+  background: repeating-linear-gradient(-60deg, currentColor 0 5px, transparent 5px 10px);
+}

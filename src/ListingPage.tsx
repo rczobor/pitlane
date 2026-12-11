@@ -298,7 +298,7 @@ export function CarView({
           <ExitRow
             icon={<Flag data-icon="inline-start" aria-hidden />}
             label="Mark ad as removed"
-            hint="Sold or withdrawn. Keeps everything: tier, notes, key specs, price history and photos. Hidden from the board; “Show removed” lists it."
+            hint="Sold or withdrawn. Keeps everything: tier, notes, key specs, price history and photos. Hidden from the board; “Removed” lists it."
             onClick={() => {
               setExitKind("markRemoved");
               setExitOpen(true);
