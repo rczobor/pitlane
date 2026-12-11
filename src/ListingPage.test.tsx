@@ -4,6 +4,7 @@ import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
+import { boardView } from "./Board";
 import type { BoardData, BoardListing } from "./format";
 import { type CarStep, CarSteps } from "./ListingPage";
 
@@ -44,6 +45,15 @@ const board: BoardData = {
   keySpecs: [],
   listings: [car("a", 1), car("b", 2), car("c", 3)],
 };
+
+test("board and car navigation share the active, all and removed views", () => {
+  const active = car("a", 1);
+  const removed = { ...car("b", 2), status: "removed" } satisfies BoardListing;
+  const mixed = { ...board, listings: [active, removed] };
+  expect(boardView(mixed, {}).visible).toEqual([active]);
+  expect(boardView(mixed, { removed: true }).visible).toEqual([active, removed]);
+  expect(boardView(mixed, { removed: "only" }).visible).toEqual([removed]);
+});
 
 test("stepping between cars keeps focus on the arrow used", async () => {
   // The car page as ListingRoute routes it: built anew for each car, under a route that stays.

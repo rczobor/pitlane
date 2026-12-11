@@ -43,7 +43,7 @@ const boardRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): BoardSearch => ({
     ...(typeof search.model === "string" && { model: search.model }),
     ...(search.check === true && { check: true }),
-    ...(search.removed === true && { removed: true }),
+    ...((search.removed === true || search.removed === "only") && { removed: search.removed }),
   }),
   component: Board,
 });

@@ -296,7 +296,7 @@ function Photo({ listing, small = false }: { listing: BoardListing; /** A row's 
           draggable={false}
           loading="lazy"
           style={opened ? carPhotoTransition : undefined}
-          className={cn("size-full object-cover", removed && "grayscale")}
+          className={cn("size-full object-cover", removed && "brightness-65 grayscale")}
         />
       ) : small ? (
         <span className="flex flex-col items-center gap-1 text-xs text-foreground/75">

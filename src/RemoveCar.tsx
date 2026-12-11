@@ -23,7 +23,7 @@ export type CarExit = "markRemoved" | "remove";
 const copy = {
   markRemoved: {
     title: "Mark this ad as removed?",
-    body: "leaves the board, and re-checks stop. Nothing is deleted: its tier, notes, key specs, price history and photos stay. “Show removed” on the board lists it, and “Put back on board” on its page undoes this.",
+    body: "leaves the board, and re-checks stop. Nothing is deleted: its tier, notes, key specs, price history and photos stay. “Removed” on the board lists it, and “Put back on board” on its page undoes this.",
     confirm: "Mark ad as removed",
     cancel: "Cancel",
     failed: "Marking failed. Try again.",
