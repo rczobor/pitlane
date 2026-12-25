@@ -12,7 +12,7 @@ import { saving } from "./SaveFailure";
 import { ModelControl } from "./SpecEditor";
 import { useMoveListing } from "./Board";
 import { ordinal, rankBetween } from "./boardOrder";
-import { sectionSlabColor, tierName } from "./TierSlab";
+import { tierColor, tierName } from "./TierSlab";
 
 type Car = NonNullable<FunctionReturnType<typeof api.board.listing>>;
 
@@ -56,22 +56,22 @@ export function CarDriver({
   const label = tierName(car.tier);
 
   return (
-    <section aria-label="Price and tier" className="min-w-0">
+    <section aria-label="Price and tier" className="min-w-0 rounded-xl border bg-card p-3 sm:p-5">
       {/* With photos, the band across the photo says it. */}
       {removed && car.removedAt && car.photos.length === 0 && (
         <Badge className="mb-2">Ad removed {formatDate(car.removedAt)}</Badge>
       )}
-      <h1 className="mb-3.5 text-[1.0625rem] leading-snug font-semibold sm:text-[1.1875rem]">{car.title}</h1>
+      <h1 className="mb-3.5 text-xl leading-tight font-bold wrap-anywhere sm:text-2xl">{car.title}</h1>
       <div className="flex items-stretch gap-4">
         <div
           className={cn(
-            "condensed festive-slab relative flex w-21 shrink-0 flex-col justify-between rounded-md px-3 pt-2.5 pb-2 sm:w-27",
-            sectionSlabColor(car.tier),
+            "tier-badge tier-striped condensed festive-slab relative flex w-21 shrink-0 flex-col items-center justify-center rounded-lg px-2 py-3 sm:w-27",
+            tierColor[car.tier],
           )}
         >
           <span
             className={cn(
-              "leading-[0.74] font-extrabold",
+              "leading-[0.82] font-black italic",
               label.length === 1 ? "text-[4.375rem] sm:text-[5.75rem]" : "text-xl leading-none sm:text-2xl",
             )}
           >
@@ -98,7 +98,7 @@ export function CarDriver({
         <div className="min-w-0 space-y-1">
           {board && <ModelControl listingId={car.listingId} modelId={car.modelId} board={board} readOnly={readOnly} />}
           {removed && <p className="text-sm text-muted-foreground">Last price</p>}
-          <p className="condensed text-[2.75rem] leading-[0.95] font-bold tracking-tight tabular-nums sm:text-[3.625rem]">
+          <p className="condensed text-lagoon text-[2.75rem] leading-[0.95] max-[23rem]:text-4xl font-bold tracking-tight tabular-nums sm:text-[3.625rem]">
             {formatPrice(price)}
           </p>
           {change !== 0 && (
@@ -136,7 +136,6 @@ export function CarDriver({
           const tier = tiers.find((t) => t.tier === value[0])?.tier;
           if (tier) void saving(move({ listingId: car.listingId, tier, rank: Date.now() }), "the tier");
         }}
-        // The slab beside the price carries the colour; the control only marks the choice.
         className="mt-4 grid w-full grid-cols-[1fr_1fr_1fr_2fr_2fr] gap-1.5"
       >
         {tiers.map(({ tier, label }) => (
@@ -144,7 +143,8 @@ export function CarDriver({
             key={tier}
             value={tier}
             className={cn(
-              "condensed h-12 w-full rounded-md bg-card font-extrabold sm:h-11.5",
+              "condensed h-12 w-full rounded-md bg-card px-1 font-extrabold data-pressed:border-transparent data-pressed:bg-(--tier) data-pressed:text-signal-foreground sm:h-11.5",
+              tierColor[tier],
               label.length === 1 ? "text-[1.625rem] sm:text-[1.75rem]" : "text-base sm:text-lg",
             )}
           >
@@ -227,7 +227,7 @@ export function CarNumbers({ details }: { details: Car["details"] }) {
     ],
   ];
   return (
-    <dl aria-label="Registration, mileage and power" className="@container grid grid-cols-3 rounded-md bg-card">
+    <dl aria-label="Registration, mileage and power" className="@container grid grid-cols-3 rounded-lg border bg-card">
       {cells.map(([label, value]) => (
         <div key={label} className="flex min-w-0 flex-col gap-0.5 border-l px-2.5 py-2.5 first:border-l-0 @md:px-3.5">
           <dt className="condensed text-xs font-bold tracking-wide text-muted-foreground uppercase">{label}</dt>

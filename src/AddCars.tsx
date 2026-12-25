@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ArrowLeft, ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { version as extensionVersion } from "../extension/manifest.json";
+import { PageHeading } from "./Brand";
 import { useTitle } from "./useTitle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -18,17 +19,17 @@ const extensionRelease = "https://github.com/rczobor/pitlane/releases/latest";
 // MCP server. Menu names follow each product's own help pages; they move now and then, so
 // each guide links to its source.
 const extensionLink = (
-  <Link to="/add" hash="extension" className="text-foreground underline underline-offset-4">
+  <Link to="/add" hash="extension" className="text-primary underline underline-offset-4">
     Chrome extension
   </Link>
 );
 const assistantsLink = (
-  <Link to="/add" hash="assistants" className="text-foreground underline underline-offset-4">
+  <Link to="/add" hash="assistants" className="text-primary underline underline-offset-4">
     Claude or ChatGPT
   </Link>
 );
 const shareLink = (
-  <Link to="/add" hash="phone" className="text-foreground underline underline-offset-4">
+  <Link to="/add" hash="phone" className="text-primary underline underline-offset-4">
     share a listing to Pitlane
   </Link>
 );
@@ -38,12 +39,8 @@ export function AddCars() {
   useTitle("Add cars");
   return (
     <main className="px-4 pb-16 sm:px-8">
+      <PageHeading title="Add cars" />
       <div className="max-w-3xl">
-        <Link to="/" className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
-          <ArrowLeft data-icon="inline-start" aria-hidden />
-          Board
-        </Link>
-        <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Add cars</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">
           {/* Names the parts in the order they show: phones put the assistants first, then sharing,
               and the extension last. */}
@@ -246,13 +243,13 @@ function Part({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cn("mt-16", className)}>
-      <h2 id={id} className="condensed border-b-2 border-foreground pb-2 text-2xl leading-none font-extrabold">
+    <section aria-labelledby={id} className={cn("mt-10", className)}>
+      <h2 id={id} className="section-title border-b pb-2">
         {title}
       </h2>
       <p className="mt-3 max-w-prose text-muted-foreground">{intro}</p>
       {requirement && <p className="mt-2 max-w-prose">{requirement}</p>}
-      <div className="mt-8 space-y-12">{children}</div>
+      <div className="mt-5 space-y-5">{children}</div>
     </section>
   );
 }
@@ -271,7 +268,7 @@ function Guide({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={`${id}-heading`} className="space-y-3">
+    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-6">
       <div className="flex items-baseline justify-between gap-4">
         <h3 id={`${id}-heading`} className="font-semibold">
           {title}
@@ -298,7 +295,7 @@ function Guide({
 // The number is drawn by a CSS counter so it can be styled like the rest of the signage.
 function Step({ children }: { children: ReactNode }) {
   return (
-    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 [counter-increment:step] before:condensed before:text-right before:text-lg before:leading-6 before:font-extrabold before:text-muted-foreground before:content-[counter(step)]">
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 [counter-increment:step] before:condensed before:text-right before:text-lg before:leading-6 before:font-extrabold before:text-primary before:content-[counter(step)]">
       <div className="min-w-0 space-y-2 leading-6">{children}</div>
     </li>
   );

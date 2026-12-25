@@ -8,7 +8,7 @@ import { cardSnow } from "./Festive";
 import { type BoardListing, type Tier, tiers } from "./format";
 import { type CardVariant, ListingCard } from "./ListingCard";
 import { scrollBehavior } from "./Strip";
-import { sectionSlabColor } from "./TierSlab";
+import { TierHeading, tierColor } from "./TierSlab";
 import { indexTarget, sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { cn } from "@/lib/utils";
 
@@ -26,11 +26,11 @@ function variantFor(tier: Tier, count: number): CardVariant {
 // row gap would also fall between a lot's two rows; the grid takes back the last row's.
 const grids: Record<CardVariant, string> = {
   feature: "",
-  lot: "grid gap-x-6 not-empty:-mb-6 sm:grid-cols-2 lg:grid-cols-3",
+  lot: "grid gap-x-5 not-empty:-mb-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
   compact: "grid grid-cols-2 gap-x-4 not-empty:-mb-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
   index: "border-t",
 };
-const lotFoot: Partial<Record<CardVariant, string>> = { lot: "pb-6", compact: "pb-4" };
+const lotFoot: Partial<Record<CardVariant, string>> = { lot: "pb-5", compact: "pb-4" };
 
 /**
  * The board from 640px up: one catalogue read top to bottom, a section per tier with every
@@ -41,24 +41,14 @@ export function Catalogue(view: TierViewProps) {
   const sections = sectionsOf(drag.lanes, view.byId, tiers);
   const total = sections.reduce((sum, s) => sum + s.listings.length, 0);
   const current = useCurrentSection();
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
-  const stuck = useStuck(sentinel);
   const { active } = drag;
   return (
     <DndContext {...drag.dndProps}>
-      <div ref={setSentinel} aria-hidden />
       <nav
         aria-label="Tiers"
-        className={cn(
-          "sticky top-0 z-20 -mx-4 flex h-12 items-stretch overflow-x-auto border-b-2 border-foreground px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8",
-          // Filled only once stuck, to hide the cars scrolling under it; until then the page,
-          // and the season's snow behind it, shows through.
-          // Out of season it stays filled, as it always was: text on a transparent sticky bar loses
-          // subpixel anti-aliasing.
-          stuck ? "bg-background" : "[:root:not([data-festive])_&]:bg-background",
-        )}
+        className="sticky top-0 z-20 -mx-4 flex h-12 items-stretch overflow-x-auto border-b bg-background px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8"
       >
-        <span className="mr-3 self-center text-[0.6875rem] font-bold tracking-[0.08em] text-muted-foreground uppercase">Index</span>
+        <span className="mr-3 self-center text-xs font-bold tracking-widest text-muted-foreground uppercase">Tiers</span>
         {sections.map(({ tier, label, listings }) => (
           <IndexTab
             key={tier}
@@ -135,14 +125,16 @@ function IndexTab({
       onClick={jump}
       aria-current={current ? "location" : undefined}
       className={cn(
-        "condensed flex shrink-0 items-center gap-1.25 px-3 text-[1.1875rem] font-extrabold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex shrink-0 items-center gap-2 px-3 font-bold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset",
+        tierColor[tier],
         count === 0 && "text-muted-foreground",
-        current && "shadow-[inset_0_-4px_0_var(--color-foreground)]",
+        current && "shadow-[inset_0_-3px_0_var(--tier)]",
         // While dragging, every tab is a drop target; the one under the car fills with ink.
         dragging && "rounded-[10px] outline-1 -outline-offset-[7px] outline-foreground/55",
         over && "bg-foreground text-background outline-foreground",
       )}
     >
+      <span className="size-2 rounded-full bg-(--tier)" aria-hidden />
       {label}
       <span className={cn("text-sm font-medium [font-stretch:85%]", over ? "opacity-75" : "text-muted-foreground")}>
         <span className="sr-only">, </span>
@@ -154,19 +146,6 @@ function IndexTab({
 }
 
 // The section whose top has passed under the sticky index: the one being read.
-// True once the element after `sentinel` has stuck to the top: the sentinel has scrolled out
-// of view above it.
-function useStuck(sentinel: HTMLElement | null) {
-  const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    if (!sentinel) return;
-    const observer = new IntersectionObserver(([entry]) => setStuck(entry.boundingClientRect.top < 0));
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [sentinel]);
-  return stuck;
-}
-
 function useCurrentSection() {
   const [current, setCurrent] = useState<Tier>("S");
   useEffect(() => {
@@ -216,40 +195,18 @@ function CatalogueSection({
 }) {
   const { setNodeRef } = useDroppable({ id: tier });
   const empty = listings.length === 0;
-  const isLetter = label.length === 1;
   return (
     <section
       ref={setNodeRef}
       id={sectionId(tier)}
       aria-label={`${label} tier`}
       className={cn(
-        "-mx-4 scroll-mt-12 px-4 pt-7 pb-9 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-start lg:gap-6",
+        "-mx-4 scroll-mt-12 grid gap-3 px-4 py-5 sm:-mx-8 sm:px-8 lg:grid-cols-[6rem_minmax(0,1fr)] lg:items-start lg:gap-5",
         !first && "border-t",
         empty && "lg:py-4",
       )}
     >
-      {/* The pit board: a thumb-index tab that stays in view while its section scrolls. Its
-          count is pinned to its foot in every state. */}
-      <div
-        className={cn(
-          "festive-slab relative mb-4 flex h-14 items-center justify-between rounded-md px-3.5 lg:sticky lg:top-15 lg:mb-0 lg:h-37 lg:flex-col lg:items-start lg:px-3 lg:pt-3 lg:pb-2.5",
-          sectionSlabColor(tier),
-          empty && "lg:relative lg:top-auto lg:h-19 lg:py-2",
-        )}
-      >
-        {/* Phones and tablets share one label size, so the bars match; letters grow on wide screens. */}
-        <h2
-          className={cn(
-            "condensed text-[2.125rem] leading-none font-extrabold",
-            isLetter ? (empty ? "lg:text-[2.875rem] lg:leading-[0.8]" : "lg:mt-1 lg:text-[6.5rem] lg:leading-[0.78]") : "lg:text-[1.6875rem]",
-          )}
-        >
-          {label}
-        </h2>
-        <p className="text-[0.8125rem] font-medium">
-          <b className="condensed text-[1.4375rem] leading-none font-bold">{listings.length}</b> {listings.length === 1 ? "car" : "cars"}
-        </p>
-      </div>
+      <TierHeading tier={tier} count={listings.length} />
       <div
         className={cn(
           "min-w-0 rounded-md transition-colors",

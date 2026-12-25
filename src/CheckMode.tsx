@@ -36,7 +36,7 @@ type Props = {
 // viewer the arrows step through photos and Esc closes it, so only J and K skip and go back.
 // Keyboard hints are noise on touch screens, where there are no keys to press.
 const Kbd = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <KbdBase className={cn("hidden [@media(hover:hover)]:inline-flex", className)}>{children}</KbdBase>
+  <KbdBase className={cn("hidden sm:[@media(hover:hover)]:inline-flex", className)}>{children}</KbdBase>
 );
 
 export function CheckMode({
@@ -142,7 +142,7 @@ export function CheckMode({
         viewerPanel={step(true)}
         className="lg:sticky lg:top-6"
       />
-      <section aria-label="Check key specs" aria-live="polite" className="space-y-6">
+      <section aria-label="Check key specs" aria-live="polite" className="min-w-0 space-y-6 rounded-xl border bg-card p-3 sm:p-5">
         <div>
           <p className="text-sm text-muted-foreground">Checking key specs of</p>
           <h1 className="text-xl leading-snug font-semibold wrap-anywhere">{title}</h1>
@@ -197,7 +197,7 @@ function CheckStep({
             // Filled once given a value, so a skipped spec stays empty behind the current one.
             className={cn(
               "h-1.5 flex-1 rounded-full",
-              answered.has(id) ? "bg-foreground" : i === position ? "bg-foreground/50" : "bg-border",
+              answered.has(id) ? "bg-lagoon" : i === position ? "bg-primary/60" : "bg-border",
             )}
           />
         ))}
@@ -239,7 +239,7 @@ function CheckStep({
         </div>
       ) : (
         <div className="space-y-3">
-          <h2 className={cn("condensed leading-none font-extrabold tabular-nums", inViewer ? "text-3xl" : "text-4xl")}>
+          <h2 className={cn("condensed leading-none font-extrabold italic tabular-nums", inViewer ? "text-3xl" : "text-4xl")}>
             {steps.length === 0
               ? "Nothing to check"
               : skipped.length === 0
@@ -297,7 +297,7 @@ function SpecQuestion({
         <p className="text-sm text-muted-foreground tabular-nums">
           {index + 1} of {count}
         </p>
-        <h2 className={cn("condensed leading-none font-extrabold", inViewer ? "text-3xl" : "text-4xl")}>{spec.name}</h2>
+        <h2 className={cn("condensed leading-none font-extrabold italic", inViewer ? "text-3xl" : "text-4xl")}>{spec.name}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {spec.source === "listing"
             ? `The listing says ${spec.kind === "check" ? (spec.value === "yes" ? "yes" : "no") : spec.value}.`
@@ -319,7 +319,7 @@ function SpecQuestion({
             className={cn(
               "h-11 gap-2",
               spec.value === o.value && spec.source === "listing" && "border-dashed border-foreground/60",
-              spec.value === o.value && spec.source === "you" && "bg-foreground text-background hover:bg-foreground/90",
+              spec.value === o.value && spec.source === "you" && "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:bg-primary dark:hover:bg-primary/90",
             )}
           >
             {i < 9 && <Kbd>{i + 1}</Kbd>}

@@ -1,9 +1,9 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ArrowLeft, Ban, X } from "lucide-react";
+import { Ban, X } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { api } from "../convex/_generated/api";
-import { buttonVariants, Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,7 @@ import { PriceChange } from "./PriceChange";
 import { resizedPhoto } from "./resizedPhoto";
 import { TierSlab } from "./TierSlab";
 import { useMediaQuery } from "./useMediaQuery";
+import { PageHeading } from "./Brand";
 import { useTitle } from "./useTitle";
 
 export const maxCompared = 3;
@@ -47,12 +48,8 @@ export function Compare({ ids }: { ids: string[] }) {
     void navigate({ to: "/compare", search: next.length > 0 ? { ids: next.join(",") } : {}, replace: true });
 
   return (
-    <main className="max-w-[1600px] px-4 pb-16 sm:px-8">
-      <Link to="/" search={lastBoardSearch()} className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
-        <ArrowLeft data-icon="inline-start" aria-hidden />
-        Board
-      </Link>
-      <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Compare</h1>
+    <main className="px-4 pb-16 sm:px-8">
+      <PageHeading title="Compare" search={lastBoardSearch()} />
       {board ? <CompareTable board={board} ids={ids} onChange={setIds} /> : <CompareSkeleton cars={Math.min(ids.length, maxCompared)} />}
     </main>
   );
@@ -64,7 +61,7 @@ function CompareSkeleton({ cars }: { cars: number }) {
   const stacked = useStacked();
   if (cars === 0) {
     return (
-      <div className="mt-6 max-w-md space-y-3" aria-busy="true">
+      <div className="mt-6 max-w-md space-y-3 rounded-xl border bg-card p-5" aria-busy="true">
         <p className="text-muted-foreground">Pick up to {maxCompared} cars to see them side by side.</p>
         <Skeleton className="h-8" />
       </div>
@@ -138,7 +135,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
   const groups: { title?: string; note?: ReactNode; rows: Row[] }[] = [
     {
       rows: [
-        { label: "Tier", cell: (car) => <TierSlab tier={car.tier} className="h-10 min-w-10 px-2 text-3xl" />, key: (c) => c.tier },
+        { label: "Tier", cell: (car) => <TierSlab tier={car.tier} className={cn("h-10 min-w-10 px-2", car.tier.length > 1 ? "text-lg sm:text-2xl" : "text-3xl")} />, key: (c) => c.tier },
         {
           label: "Price",
           cell: (car) => <Price car={car} />,
@@ -160,7 +157,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
     {
       title: "Key specs",
       // The ledger's fills, named once: unlike a card's ledger, the cells here carry no labels.
-      // Swatches and plain text, so the key never looks like chips to tap. The ink fill marks
+      // Swatches and plain text, so the key never looks like chips to tap. The lagoon fill marks
       // a value that is yours and preferred; a preferred value from the listing stays dashed.
       // Hidden from screen readers, whose cells say "preferred" or "from the listing" themselves.
       note: (
@@ -294,7 +291,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
 
   if (cars.length === 0) {
     return (
-      <div className="mt-6 max-w-md space-y-3">
+      <div className="mt-6 max-w-md space-y-3 rounded-xl border bg-card p-5">
         <p className="text-muted-foreground">Pick up to {maxCompared} cars to see them side by side.</p>
         {picker}
       </div>
@@ -309,7 +306,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
     // Wider screens scroll the table sideways below its minimum width, the row labels staying
     // put. `relative` keeps the screen-reader-only labels inside the scroller instead of
     // widening the page.
-    <div className="relative mt-6 overflow-x-auto">
+    <div className="relative mt-6 max-w-[1600px] overflow-x-auto">
       <table
         ref={table}
         className="w-full table-fixed border-separate border-spacing-0 text-sm"
@@ -335,7 +332,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                       <NoPhoto />
                     )}
                   </div>
-                  {model(car) && <p className="condensed text-lg leading-none font-bold">{model(car)!.name}</p>}
+                  {model(car) && <p className="condensed text-xl leading-none font-extrabold italic">{model(car)!.name}</p>}
                   <Link
                     to="/listings/$listingId"
                     params={{ listingId: car.listingId }}
@@ -374,7 +371,7 @@ function CompareTable({ board, ids, onChange }: { board: BoardData; ids: string[
                   {/* The car page's section heading; the first row's rule underlines it. */}
                   <th scope="colgroup" colSpan={columns + 1} className="pt-8 pb-3 text-left font-normal">
                     <span className={cn(sticky, "inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-3")}>
-                      <span className="text-base font-semibold">{group.title}</span>
+                      <span className="section-title">{group.title}</span>
                       {group.note}
                     </span>
                   </th>
@@ -439,7 +436,7 @@ function Price({ car }: { car: BoardListing }) {
   const change = car.price.currency === car.firstPrice.currency ? car.price.amount - car.firstPrice.amount : 0;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="condensed text-2xl leading-none font-bold">{formatPrice(car.price)}</span>
+      <span className="condensed text-2xl leading-none font-bold text-lagoon">{formatPrice(car.price)}</span>
       {change !== 0 && <PriceChange change={change} price={car.firstPrice} />}
     </span>
   );

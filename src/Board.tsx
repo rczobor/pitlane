@@ -1,11 +1,12 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Import, X } from "lucide-react";
+import { Import, ScanSearch, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { toCheck } from "../shared/fit";
 import { type CarAction, MoveSheet } from "./BoardActions";
 import { laneIds, laneOf, type Lanes, lotNumbers, moveLocally, neighbours, ordinal, placeCar, rankIn, stepCar } from "./boardOrder";
+import { GarageSign } from "./Brand";
 import { Catalogue } from "./Catalogue";
 import { type BoardData, type BoardListing, checkLabel, formatDateTime, tiers } from "./format";
 import type { CardProps } from "./ListingCard";
@@ -160,6 +161,7 @@ export function Board() {
 
   return (
     <main className="px-4 pb-16 sm:px-8">
+      <GarageSign />
       {/* The whole board shows no heading (the filters and tiers say what it is); screen
           readers still get one to land on. Filtered and empty boards show their own. */}
       {!filter && !check && !empty && <h1 className="sr-only">Your board</h1>}
@@ -168,8 +170,8 @@ export function Board() {
       )}
       {(filter || check) && (
         <div className="mb-4">
-          {/* A filtered board names itself; on phones it takes a 2px rule. */}
-          <h1 className="condensed border-foreground text-[1.75rem] leading-none font-extrabold max-sm:border-b-2 max-sm:pb-2 sm:text-[2.125rem]">
+          {/* A filtered board names itself. */}
+          <h1 className="condensed text-[1.75rem] leading-none font-extrabold italic sm:text-[2.125rem]">
             {!filter ? "Cars to check" : filter === "none" ? "Cars without a model" : `${filteredModel?.name} tier list`}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
@@ -190,8 +192,8 @@ export function Board() {
         </div>
       )}
       {empty && (
-        <div className="mb-6 max-w-prose space-y-2">
-          <h1 className="condensed text-4xl leading-none font-extrabold">Your board is empty</h1>
+        <div className="my-6 max-w-prose space-y-3">
+          <h1 className="condensed text-4xl leading-none font-extrabold italic">Your board is empty</h1>
           <p className="text-muted-foreground">
             Set the{" "}
             <Link to="/settings" className="text-foreground underline underline-offset-4">
@@ -302,17 +304,17 @@ function BoardFilters({
     (l) => l.status === "removed" && (!selected || (l.modelId ?? "none") === selected),
   ).length;
   // shrink-0: the strip scrolls on phones, and the Toggle's min-w-7 would otherwise let it squeeze a chip.
-  const chip = "condensed h-8 shrink-0 gap-1.5 text-base font-bold";
+  const chip = "h-9 shrink-0 gap-1.5 max-[23rem]:gap-1 max-[23rem]:px-2 text-sm font-semibold [font-stretch:85%]";
   return (
     <nav
       ref={nav}
       aria-label="Filter the board"
-      className="mb-4 flex flex-wrap items-center gap-3 pb-1"
+      className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3"
     >
       {board.models.length > 0 && (
         <ToggleGroup
           aria-label="Model"
-          className="max-w-full overflow-x-auto"
+          className="relative max-w-full overflow-x-auto [scrollbar-width:thin] lg:mr-auto"
           variant="outline"
           size="sm"
           value={[selected ?? "all"]}
@@ -340,6 +342,7 @@ function BoardFilters({
             onPressedChange={(pressed) => go({ ...search, check: pressed || undefined })}
             className={chip}
           >
+            <ScanSearch aria-hidden />
             To check
             <span className="tabular-nums opacity-75">{unchecked}</span>
           </Toggle>
@@ -373,18 +376,19 @@ function BoardFilters({
 function BoardSkeleton({ wide }: { wide: boolean }) {
   return (
     <main className="px-4 pb-16 sm:px-8" aria-busy="true">
-      {/* The filter strip: h-8 chips, pb-1, mb-4. */}
-      <Skeleton className="mb-5 h-8 max-w-2xl" />
+      <GarageSign />
+      {/* Leave room for the filters above the tier list. */}
+      <Skeleton className="mb-3 h-9 max-w-2xl" />
       {wide
         ? tiers.map(({ tier }, i) => (
             <div
               key={tier}
               className={cn(
-                "-mx-4 px-4 pt-7 pb-9 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-start lg:gap-6",
+                "-mx-4 px-4 py-5 sm:-mx-8 sm:px-8 lg:grid lg:grid-cols-[6rem_minmax(0,1fr)] lg:items-start lg:gap-5",
                 i > 0 && "border-t",
               )}
             >
-              <Skeleton className="mb-4 h-14 rounded-md lg:mb-0 lg:h-37" />
+              <Skeleton className="mb-3 h-11 rounded-lg lg:mb-0 lg:h-32" />
               <Skeleton className="aspect-video rounded-md lg:aspect-auto lg:h-72" />
             </div>
           ))

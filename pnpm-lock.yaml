@@ -206,6 +206,9 @@ importers:
       '@fontsource-variable/archivo':
         specifier: ^5.3.0
         version: 5.3.1
+      '@fontsource/yellowtail':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(zod@4.6.7)
@@ -1462,6 +1465,9 @@ packages:
 
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@fontsource/yellowtail@5.3.1':
+    resolution: {integrity: sha512-r2yZo8tmcHyoIwiOksMXhJcIxfWDVAq6JdRun2zlU/2dmd4wcr62m8MtCgoT5pp8tbu9LNfipG1rPy/n8V1e4w==}
 
   '@formkit/auto-animate@0.8.4':
     resolution: {integrity: sha512-DHHC01EJ1p70Q0z/ZFRBIY8NDnmfKccQoyoM84Tgb6omLMat6jivCdf272Y8k3nf4Lzdin/Y4R9q8uFtU0GbnA==}
@@ -6356,6 +6362,8 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/archivo@5.3.1': {}
+
+  '@fontsource/yellowtail@5.3.1': {}
 
   '@formkit/auto-animate@0.8.4': {}
 

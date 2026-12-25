@@ -4,10 +4,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isFestiveSeason } from "./festiveSeason";
 
-// Christmas decorations: falling snow, a string of lights over the header, a tree beside the
-// wordmark, and snow caps and holly on the pit boards (`festive-slab` in styles.css). They show
-// from 25 November to 6 January, and the header's Hide decorations button turns them off on this
-// device. VITE_FESTIVE=on shows them out of season (design reviews), =off hides them.
+// The snowflake toggles seasonal decorations on this device. They're opt-in
+// from 25 November to 6 January. VITE_FESTIVE overrides the season for reviews.
 
 // Flakes rest where they stand under reduced motion, by a custom property.
 declare module "react" {
@@ -28,9 +26,9 @@ const inSeason = () => {
 
 function readOn() {
   try {
-    return localStorage.getItem(storageKey) !== "off";
+    return (localStorage.getItem(storageKey) ?? import.meta.env.VITE_FESTIVE) === "on";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -53,8 +51,7 @@ export function useFestive() {
   const toggle = () => {
     setOn(!on);
     try {
-      if (on) localStorage.setItem(storageKey, "off");
-      else localStorage.removeItem(storageKey);
+      localStorage.setItem(storageKey, on ? "off" : "on");
     } catch {
       // Private mode: the switch lasts until the page reloads.
     }
@@ -65,17 +62,9 @@ export function useFestive() {
 
 export function DecorationsToggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   return (
-    <Button variant="ghost" size="sm" onClick={onToggle}>
-      <Snowflake data-icon="inline-start" aria-hidden />
-      {/* Named by what it does, so it reads as reversible either way. */}
-      {/* Both labels share one grid cell, so the nav keeps its width as the label flips and the
-          links beside it stay put. */}
-      <span className="grid max-sm:sr-only">
-        <span className="col-start-1 row-start-1">{active ? "Hide decorations" : "Show decorations"}</span>
-        <span aria-hidden className="invisible col-start-1 row-start-1">
-          {active ? "Show decorations" : "Hide decorations"}
-        </span>
-      </span>
+    <Button variant="ghost" size="icon" onClick={onToggle} title={active ? "Hide decorations" : "Show decorations"}>
+      <Snowflake aria-hidden />
+      <span className="sr-only">{active ? "Hide decorations" : "Show decorations"}</span>
     </Button>
   );
 }
@@ -209,24 +198,6 @@ export function Lights() {
         </svg>
       ))}
     </div>
-  );
-}
-
-/** A pine beside the wordmark, star on top and baubles in the lights' colours (user's call
- *  over a tree of stacked pit boards, 2026-11-25). */
-export function Tree() {
-  return (
-    <svg aria-hidden viewBox="0 0 40 52" className="h-11 w-8.5 shrink-0">
-      <path d="M20 2 L22.4 7.2 L28 7.6 L23.6 11 L25 16.4 L20 13.4 L15 16.4 L16.4 11 L12 7.6 L17.6 7.2 Z" fill="var(--signal)" />
-      <path d="M20 12 L30 25 H10 Z" fill="var(--festive-pine)" />
-      <path d="M20 19 L34 35 H6 Z" fill="var(--festive-pine)" />
-      <path d="M20 27 L38 46 H2 Z" fill="var(--festive-pine)" />
-      <rect x="17" y="46" width="6" height="6" fill="var(--festive-trunk)" />
-      <circle cx="15" cy="30" r="2.3" fill="var(--festive-red)" />
-      <circle cx="26" cy="38" r="2.3" fill="var(--festive-red)" />
-      <circle cx="12" cy="42" r="2.3" fill="var(--signal)" />
-      <circle cx="23" cy="24" r="2" fill="#fff" />
-    </svg>
   );
 }
 

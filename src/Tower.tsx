@@ -7,13 +7,13 @@ import type { HTMLAttributes, Ref } from "react";
 import { evaluate } from "../shared/fit";
 import { keyStep } from "./boardOrder";
 import { CardMenu } from "./BoardActions";
-import { type BoardListing, formatKm, formatPrice, type KeySpecDef, type Tier, tiers } from "./format";
+import { type BoardListing, formatKm, formatPrice, formatRegistrationYear, type KeySpecDef, type Tier, tiers } from "./format";
 import { InkMark, SpecMarks } from "./KeySpecLedger";
 import { carPhotoTransition, openCar, priceChange, RemovedBand, TakeLines, useOpenedCar } from "./ListingCard";
 import { PriceChange } from "./PriceChange";
 import { cardSnow } from "./Festive";
 import { resizedPhoto } from "./resizedPhoto";
-import { sectionSlabColor } from "./TierSlab";
+import { TierHeading } from "./TierSlab";
 import { sectionsOf, type TierViewProps, useTierDrag } from "./useTierDrag";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 /**
  * The board under 640px: one card per car in rank order. Down to B each is a full-width
  * photo with the price, mileage and key specs under it (owner's call, 2026-11-22: the photo
- * decides at a glance; the car page has the rest), and an S car adds the owner's take.
+ * decides at a glance), and an S car adds the owner's take.
  * Watching and Rejected are rows with a thumbnail (owner's call, 2026-12-06).
  */
 export function Tower({
@@ -73,13 +73,7 @@ function TowerSector({
   const count = listings.length;
   return (
     <section ref={setNodeRef} aria-label={`${label} tier`} className="mt-4 first:mt-2.5">
-      {/* Every tier label shares one size on phones, so the bars match. */}
-      <div className={cn("festive-slab relative flex h-11 items-center justify-between rounded-md px-3", sectionSlabColor(tier))}>
-        <h2 className="condensed text-[1.875rem] leading-none font-extrabold">{label}</h2>
-        <p className="text-[0.78125rem] font-semibold">
-          <b className="condensed text-[1.0625rem] font-extrabold">{count}</b> {count === 1 ? "car" : "cars"}
-        </p>
-      </div>
+      <TierHeading tier={tier} count={count} />
       <div
         className={cn(
           "mt-2 flex flex-col rounded-md transition-colors",
@@ -163,8 +157,8 @@ function TowerCard({
   const snow = row ? undefined : cardSnow(listing.listingId);
   const lot = (
     // The car's lot number, as the catalogue shows it.
-    <span className="condensed text-base font-bold text-muted-foreground tabular-nums">
-      {view.lots.get(listing.listingId)}
+    <span className="text-xs font-bold text-primary tabular-nums">
+      Lot {view.lots.get(listing.listingId)}
       <span className="sr-only">.</span>
     </span>
   );
@@ -182,7 +176,7 @@ function TowerCard({
       {...cardProps}
       style={{ ...cardProps?.style, ...snow }}
       className={cn(
-        "group/card relative overflow-hidden rounded-md bg-card select-none [-webkit-touch-callout:none]",
+        "group/card relative overflow-hidden rounded-lg bg-card ring-1 ring-border select-none [-webkit-touch-callout:none]",
         // The card clips its photo's corners, so its snow lies inside, along the photo's top.
         snow && !placeholder && "festive-card festive-card-inset",
         // A removed ad sits on the concrete.
@@ -227,22 +221,23 @@ function TowerCard({
           <>
             <Photo listing={listing} />
             <span className="flex flex-col gap-2 px-3 pt-2.5 pb-3">
-              {/* Wraps rather than clipping the mileage beside a long price and its chip. */}
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="flex items-center gap-2">
                 {lot}
+                <span className="condensed min-w-0 truncate text-xl leading-tight font-extrabold italic">
+                  {modelName ?? listing.title}
+                </span>
+                {modelName && <span className="sr-only">: {listing.title}</span>}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="condensed text-[1.625rem] leading-none font-extrabold tabular-nums">{formatPrice(listing.price)}</span>
                 <PriceNote listing={listing} />
                 {mileage}
+                <span className="condensed text-base font-semibold text-muted-foreground">{formatRegistrationYear(specs.firstRegistration)}</span>
               </span>
               {marks}
               {confirm}
               {/* Your own words on the cars at the top of the board. */}
               {listing.tier === "S" && <TakeLines listing={listing} className="mt-1" />}
-              {/* The title and model name the car for screen readers and find-in-page; the card shows the photo. */}
-              <span className="sr-only">
-                {modelName && `${modelName}: `}
-                {listing.title}
-              </span>
             </span>
           </>
         )}
@@ -304,7 +299,7 @@ function Photo({ listing, small = false }: { listing: BoardListing; /** A row's 
           No photo
         </span>
       ) : (
-        // The card shows no model, so the panel names the car (screen readers hear the title once, below).
+        // The panel names the car (screen readers hear the title once, below).
         // Ink at 75%, not muted grey: grey on the panel's fill is under 4.5:1.
         <span className="flex flex-col items-center gap-1.5 px-8 text-center text-[0.8125rem] font-medium text-foreground/75">
           <ImageOff className="size-5.5" aria-hidden />

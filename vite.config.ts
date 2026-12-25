@@ -26,8 +26,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#e4e5e0",
-        theme_color: "#e4e5e0",
+        background_color: "#17112b",
+        theme_color: "#17112b",
         icons: [
           { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "/pwa-512.png", sizes: "512x512", type: "image/png" },
@@ -43,7 +43,7 @@ export default defineConfig({
         },
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,webp,png,ico,woff2}"],
         // Served from the precache, index.html would answer every reload with the old version
         // until the new worker takes over, which only the update prompt makes it do. So pages
         // come from the network, and the precached copy, which matches the precached scripts,

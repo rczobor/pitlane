@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@clerk/ui/themes/shadcn.css";
 @import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/yellowtail/latin-400.css";
 
 /* Agent skills ship example components; keep their classes out of the app's CSS.
    Tailwind reaches them through .agents and through the .claude/skills link. */
@@ -19,64 +20,39 @@
   }
 }
 
-/* Pit-wall palette: concrete ground, asphalt ink, pit-board slabs, one signal yellow.
-   shadcn components read the standard tokens; slab and signal are ours. */
+/* Sunset pink for actions, lagoon green for matches. The header and photo
+   overlays use the same night colours in either scheme. */
 :root {
-  --background: #e4e5e0;
-  --foreground: #23272b;
-  --card: #f6f6f3;
-  --card-foreground: #23272b;
-  --popover: #f6f6f3;
-  --popover-foreground: #23272b;
-  --primary: #23272b;
-  --primary-foreground: #f6f6f3;
-  --secondary: #d6d8d1;
-  --secondary-foreground: #23272b;
-  --muted: #d6d8d1;
-  --muted-foreground: #5f656b;
-  --accent: #d6d8d1;
-  --accent-foreground: #23272b;
-  --destructive: #b3261e;
-  --border: #c8cac3;
-  --input: #b9bcb4;
-  --ring: #f4be1a;
-  --slab: #23272b;
-  --slab-foreground: #f6f6f3;
-  --signal: #f4be1a;
-  --signal-foreground: #23272b;
-  --radius: 0.375rem;
-  /* A card shown on its own (the map's results, the settings preview) grows with the screen,
-     within a readable range. On the board, the catalogue's grid sizes cards instead. */
+  --background: light-dark(#f6f2fa, #110e20);
+  --foreground: light-dark(#211934, #fff8f6);
+  --card: light-dark(#fff, #211c35);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(#b31968, #ff78b6);
+  --primary-foreground: light-dark(#fff, #23112a);
+  --secondary: light-dark(#e9e4f6, #37304f);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(#ebe6f3, #2d2742);
+  --muted-foreground: light-dark(#655974, #beb4d4);
+  --accent: light-dark(#f9deec, #4c2849);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(#b22331, #ff978a);
+  --border: light-dark(#ddd5e9, #3c3453);
+  --input: light-dark(#bcb1cf, #625779);
+  --ring: light-dark(#a32a78, #ff86cc);
+  --slab: light-dark(#372654, #c9b9ff);
+  --slab-foreground: light-dark(#fff, #201735);
+  --signal: #ff6eae;
+  --signal-foreground: #221228;
+  --lagoon: light-dark(#006b67, #75e9d8);
+  --lagoon-foreground: light-dark(#fff, #0d2f38);
+  --radius: 0.75rem;
   --board-card: clamp(16rem, 22vw, 22.5rem);
-  /* The price plate sits on a photo, not on the page, so it is the same in both themes. */
-  --plate: #16191c;
-  --plate-foreground: #f6f6f3;
-  --plate-muted: #b8bdb7;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #1d2023;
-    --foreground: #ebece8;
-    --card: #292d31;
-    --card-foreground: #ebece8;
-    --popover: #292d31;
-    --popover-foreground: #ebece8;
-    --primary: #ebece8;
-    --primary-foreground: #1d2023;
-    --secondary: #343a3f;
-    --secondary-foreground: #ebece8;
-    --muted: #343a3f;
-    --muted-foreground: #a2a8ad;
-    --accent: #343a3f;
-    --accent-foreground: #ebece8;
-    --destructive: #f2867e;
-    --border: #3b4146;
-    --input: #4a5157;
-    /* Dimmer than the light theme's inversion, so the yellow S slab stays the brightest. */
-    --slab: #8f9599;
-    --slab-foreground: #1d2023;
-  }
+  --plate: #17112b;
+  --plate-foreground: #fffaf3;
+  --plate-muted: #e2d4f5;
+  --selected: color-mix(in srgb, var(--primary) 10%, var(--card));
 }
 
 @theme inline {
@@ -102,7 +78,9 @@
   --color-ring: var(--ring);
   --color-slab: var(--slab);
   --color-slab-foreground: var(--slab-foreground);
-  --color-signal: var(--signal);
+  --color-lagoon: var(--lagoon);
+  --color-lagoon-foreground: var(--lagoon-foreground);
+  --color-selected: var(--selected);
   --color-signal-foreground: var(--signal-foreground);
   --color-plate: var(--plate);
   --color-plate-foreground: var(--plate-foreground);
@@ -114,50 +92,14 @@
   --animate-hint-out: hint-out 400ms 3s forwards;
 }
 
-/* The photo viewer is black in either theme, so it takes the dark theme's tokens (keep these
-   in step with the dark block above); the dark variant applies inside it too. */
 @utility on-black {
   color-scheme: dark;
-  --background: #1d2023;
-  --foreground: #ebece8;
-  --card: #292d31;
-  --card-foreground: #ebece8;
-  --popover: #292d31;
-  --popover-foreground: #ebece8;
-  --primary: #ebece8;
-  --primary-foreground: #1d2023;
-  --secondary: #343a3f;
-  --secondary-foreground: #ebece8;
-  --muted: #343a3f;
-  --muted-foreground: #a2a8ad;
-  --accent: #343a3f;
-  --accent-foreground: #ebece8;
-  --destructive: #f2867e;
-  --border: #3b4146;
-  --input: #4a5157;
 }
 
-/* Car page (timing-tower readout): the open key-spec sector's fill, a step off the card. */
-:root {
-  --selected: color-mix(in srgb, var(--foreground) 6%, var(--card));
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --selected: color-mix(in srgb, var(--foreground) 7%, var(--card));
-  }
-}
-@theme inline {
-  --color-selected: var(--selected);
-}
-/* End car page. */
-
-/* Christmas decorations (Festive.tsx), only while the root has data-festive. Red and green are
-   seasonal: they appear in the decorations, never on a control or a value. */
+/* Christmas decorations (Festive.tsx), only while the root has data-festive. */
 :root {
   --festive-red: #b8322a;
   --festive-green: #2c7350;
-  --festive-pine: #1e5b3f;
-  --festive-trunk: #5b4030;
   --snow: #ffffff;
   --snow-cap: var(--snow);
 }
@@ -165,11 +107,7 @@
   :root {
     --festive-red: #e0554a;
     --festive-green: #3f9a6b;
-    --festive-pine: #2f7d55;
-    --festive-trunk: #7a5a44;
     --snow: #eef0ec;
-    /* Softer than the flakes: the dark theme dims its slabs so S stays loudest, and a white cap
-       would relight every slab's top edge. */
     --snow-cap: #b9bebb;
   }
 }
@@ -194,13 +132,8 @@
     0 1px 2px rgb(35 39 43 / 0.28);
 }
 
-/* On the sign-in board: inside the yellow board, behind the wordmark. */
-.snowfall-board {
-  position: absolute;
-}
-
 .lights {
-  color: color-mix(in srgb, var(--foreground) 55%, transparent);
+  color: #b6a2cc;
 }
 /* Lit bulbs glow on the dark ground, each in its own colour. */
 @media (prefers-color-scheme: dark) {
@@ -209,7 +142,7 @@
   }
 }
 
-/* Snow settled on every pit board (the wordmark, board sections, the car page), with holly
+/* Snow settled on the board sections and car page, with holly
    on its corner. The slab must be positioned. */
 :root[data-festive] .festive-slab::before,
 :root[data-festive] .festive-card::before {
@@ -328,4 +261,203 @@ html[data-grabbing] [data-slot="tooltip-content"] {
   flex: 1;
   height: 100%;
   background: repeating-linear-gradient(-60deg, currentColor 0 5px, transparent 5px 10px);
+}
+
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 4vw, 4rem);
+  padding: 0.75rem 2rem;
+  background: var(--plate);
+  color: var(--plate-foreground);
+  border-bottom: 1px solid #ff8ec544;
+}
+.topbar:has(.lights) {
+  padding-top: 2.75rem;
+}
+.wordmark {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.65rem;
+  font-weight: 900;
+  font-stretch: 105%;
+  line-height: 1;
+  letter-spacing: -0.065em;
+  text-transform: uppercase;
+  font-style: italic;
+}
+.topbar nav > a,
+.topbar nav > button[data-slot] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 0.875rem;
+  height: 2.5rem;
+  color: var(--plate-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--radius);
+}
+.topbar nav > a svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.topbar nav > :is(a,button):hover,
+.topbar nav > a[data-status="active"] {
+  background: #ff6eae1c;
+  color: #ff90c5;
+}
+.topbar nav > a.nav-add {
+  margin-left: auto;
+  background: var(--signal);
+  color: var(--signal-foreground);
+  font-weight: 700;
+}
+.topbar nav > a.nav-add:hover {
+  background: #ff9fcc;
+}
+
+/* Leave the skyline and the car clear of the lettering as the banner widens. */
+.bay {
+  display: flex;
+  align-items: center;
+  margin: -1rem -2rem 1rem;
+  height: 16vw;
+  min-height: 9rem;
+  padding-left: 5vw;
+  background:
+    linear-gradient(90deg, #180f2b 13%, #180f2b80 26%, transparent 46%),
+    url("./bay.webp") right 72% / 87% auto no-repeat #180f2b;
+}
+.garage-sign {
+  transform: rotate(-6deg);
+  font-size: max(4rem, 7.6vw);
+  color: #fff6d8;
+}
+.garage-sign span {
+  display: block;
+  font: 1em/1 Yellowtail, cursive;
+  text-shadow: 0 0.035em #ff4599, 0 0.065em #9c175c, 0 0 0.25em #ff338899;
+}
+.garage-sign b {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0.45em 15% 0.6em;
+  letter-spacing: 0.45em;
+  font-size: 0.165em;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #8cf8ea;
+  text-shadow: 0 2px 3px #20112a;
+}
+.garage-sign b::before,
+.garage-sign b::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 0.23em currentColor;
+}
+.garage-sign b::after {
+  margin-left: -0.45em;
+}
+.sign-in .bay {
+  margin: 0;
+  height: max(26vw, 11rem);
+}
+.sign-in-form {
+  margin: -2rem auto 0;
+  padding: 0 1rem 2rem;
+  max-width: 27rem;
+  position: relative;
+}
+@media (width < 64rem) {
+  .topbar { gap: 1rem; padding-inline: 1rem; }
+  .topbar nav > a { padding-inline: 0.5rem; }
+  .wordmark { font-size: 1.25rem; gap: 0.25rem; }
+  .wordmark img { width: 2rem; }
+}
+@media (width < 56rem) {
+  .topbar { padding: 0.5rem 0.75rem; gap: 0.25rem; }
+  .wordmark { font-size: 1.1rem; }
+  .topbar nav > a, .topbar nav > button[data-slot] { padding: 0; width: 2.5rem; }
+  .topbar nav > a.nav-board { display: none; }
+  .topbar nav > a.nav-add { margin-left: 0; }
+}
+@media (width < 40rem) {
+  .bay, .sign-in .bay {
+    height: 34vw;
+    min-height: 0;
+    margin-inline: -1rem;
+    padding-left: 4vw;
+    background-size: 100% 100%, 112% auto;
+    background-position: center, right bottom;
+    background-image:
+      linear-gradient(90deg, #180f2bbf, transparent 56%),
+      url("./bay.webp");
+  }
+  .sign-in .bay { margin-inline: 0; }
+  .sign-in-form { margin-top: 1.25rem; }
+  .garage-sign { font-size: 10vw; }
+  .garage-sign b { font-size: 0.22em; margin-inline: 6%; }
+}
+@media (width < 24rem) {
+  .topbar nav > a, .topbar nav > button[data-slot] { width: 2.4rem; }
+}
+
+.tier-s { --tier: var(--signal); }
+.tier-a { --tier: #ffad72; }
+.tier-b { --tier: #64e3d3; }
+.tier-watching { --tier: #b7a0ff; }
+.tier-rejected { --tier: #b8b3c9; }
+.tier-badge {
+  color: var(--signal-foreground);
+  background: linear-gradient(145deg, #fff5, transparent 60%), var(--tier);
+}
+.tier-badge.tier-striped {
+  background:
+    repeating-linear-gradient(-60deg, #24122919 0 4px, transparent 4px 8px) right / 18% 100% no-repeat,
+    linear-gradient(145deg, #fff5, transparent 60%), var(--tier);
+}
+@media (width < 64rem) {
+  .tier-badge.tier-heading {
+    background-position: 70%, center, center;
+  }
+}
+
+.page-heading {
+  background:
+    linear-gradient(90deg, #17112b 8%, #17112bac 42%, transparent 86%),
+    url("./bay.webp") left 51% / 180% auto;
+  color: #fff8ee;
+}
+.page-heading h1 {
+  font-stretch: 78%;
+  text-shadow: 0 0.055em #b31968, 0 0 0.12em #17112b, 0 0 0.3em #17112b;
+}
+.section-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-stretch: 85%;
+  line-height: 1.25;
+}
+.section-title::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -0.02em;
+  width: 0.21em;
+  height: 0.75em;
+  margin: 0 0.55em 0 0.1em;
+  transform: skew(-14deg);
+  background: var(--primary);
+  box-shadow: 0.27em 0 var(--lagoon);
+}
+.section-title > span {
+  font-size: 0.875rem;
+  font-stretch: normal;
 }

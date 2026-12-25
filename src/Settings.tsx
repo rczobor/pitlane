@@ -1,6 +1,6 @@
 import { Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, Import, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Ban, Import, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
@@ -24,6 +24,7 @@ import { type Criteria, type Preference, takesValue } from "../shared/fit";
 import { type BoardData, type BoardListing, type BoardModel, type KeySpecDef, type ResolvedSpec } from "./format";
 import { ListingCard } from "./ListingCard";
 import { preferenceLabel } from "./SpecEditor";
+import { PageHeading } from "./Brand";
 import { useTitle } from "./useTitle";
 
 // The form's opening while the board loads: the Models heading and rows the height of a model's
@@ -32,7 +33,7 @@ import { useTitle } from "./useTitle";
 function SettingsSkeleton() {
   return (
     <div className="mt-8 min-h-svh max-w-3xl space-y-3" aria-busy="true">
-      <h2 className="font-semibold">Models</h2>
+      <h2 className="section-title">Models</h2>
       <Separator />
       {[0, 1, 2].map((i) => (
         <div key={i} className="space-y-2 py-3 first:pt-1">
@@ -51,20 +52,14 @@ export function Settings() {
   useTitle("Models and key specs");
   return (
     <main className="px-4 pb-16 sm:px-8">
-      <div className="max-w-3xl">
-        <Link to="/" className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
-          <ArrowLeft data-icon="inline-start" aria-hidden />
-          Board
-        </Link>
-      <h1 className="condensed mt-4 text-4xl leading-none font-extrabold">Models and key specs</h1>
-      <p className="mt-2 max-w-prose text-muted-foreground">
+      <PageHeading title="Models and key specs" />
+      <p className="max-w-prose text-muted-foreground">
         Models split the board into one tier list per model, each with its own budget, years and mileage. Key specs
         are what decide a car's tier; the order here is the order they show on cards.
       </p>
-      </div>
       {board ? <SettingsForm board={board} /> : <SettingsSkeleton />}
       <section aria-labelledby="agents-heading" className="mt-16 max-w-3xl space-y-3">
-        <h2 id="agents-heading" className="font-semibold">
+        <h2 id="agents-heading" className="section-title">
           Where cars come from
         </h2>
         <Separator />
@@ -196,16 +191,16 @@ function SettingsForm({ board }: { board: BoardData }) {
   }
 
   return (
-    <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,48rem)_minmax(0,1fr)] lg:items-start">
+    <div className="mt-8 grid gap-8 xl:gap-12 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,1fr)] lg:items-start">
     <form
-      className="space-y-10"
+      className="min-w-0 space-y-8"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      <section className="space-y-3">
-        <h2 className="font-semibold">Models</h2>
+      <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-5">
+        <h2 className="section-title">Models</h2>
         <Separator />
         <ol>
           {models.map((model, index) => (
@@ -220,7 +215,7 @@ function SettingsForm({ board }: { board: BoardData }) {
                   onChange={(event) =>
                     editModels(models.map((m) => (m.id === model.id ? { ...m, name: event.target.value } : m)))
                   }
-                  className="flex-1"
+                  className="min-w-0 flex-1"
                 />
                 {/* Removing a model leaves these cars without one; nothing is lost until Save. */}
                 <span className="w-14 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
@@ -248,8 +243,8 @@ function SettingsForm({ board }: { board: BoardData }) {
         </Button>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">Key specs</h2>
+      <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-5">
+        <h2 className="section-title">Key specs</h2>
         <Separator />
         <ol>
           {specs.map((spec, index) => (
@@ -425,8 +420,8 @@ function Preview({ board, specs, models }: { board: BoardData; specs: DraftSpec[
   const [modelId, setModelId] = useState(withCars[0]?.id ?? null);
   const sample = board.listings.find((l) => l.modelId === modelId) ?? board.listings[0];
   return (
-    <aside aria-labelledby="preview-heading" className="space-y-3 lg:sticky lg:top-6">
-      <h2 id="preview-heading" className="font-semibold">
+    <aside aria-labelledby="preview-heading" className="min-w-0 space-y-3 lg:sticky lg:top-6">
+      <h2 id="preview-heading" className="section-title">
         Preview
       </h2>
       <Separator />
