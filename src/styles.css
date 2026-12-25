@@ -22,7 +22,8 @@
 
 /* Sunset pink for actions, lagoon green for matches. The header and photo
    overlays use the same night colours in either scheme. */
-:root {
+:root,
+.on-black {
   --background: light-dark(#f6f2fa, #110e20);
   --foreground: light-dark(#211934, #fff8f6);
   --card: light-dark(#fff, #211c35);

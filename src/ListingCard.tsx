@@ -302,7 +302,7 @@ export function ListingCard({
       // are its row's tracks (a subgrid), so every ledger in a row starts at one height;
       // elsewhere the ledger is pinned to the foot, so lots that end together align.
       <div className={cn("min-w-0 rounded-lg bg-card", subgrid ? "row-span-2 grid grid-rows-subgrid" : "flex h-full flex-col")}>
-        <div className="flex flex-col">
+        <div className="relative flex flex-col">
           <Photo listing={listing} className={cn("rounded-t-lg", compact ? "aspect-[3/2]" : "aspect-video")}>
             <PricePlate listing={listing} size={compact ? "sm" : "md"} />
           </Photo>
