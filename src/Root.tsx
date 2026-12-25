@@ -7,6 +7,7 @@ import { api } from "../convex/_generated/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { lastBoardSearch } from "./Board";
 import { GarageSign, Wordmark } from "./Brand";
 import { DecorationsToggle, Lights, SnowBank, Snowfall, useFestive } from "./Festive";
 import { useTitle } from "./useTitle";
@@ -92,6 +93,7 @@ function SignedIn() {
             <Link
               key={to}
               to={to}
+              search={to === "/" ? lastBoardSearch : undefined}
               activeOptions={{ exact: true, includeSearch: false }}
               className={to === "/add" ? "nav-add" : to === "/" ? "nav-board" : undefined}
               title={label}

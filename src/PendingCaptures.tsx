@@ -18,6 +18,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
+// Restore the list's height on the first render, before the router restores board scroll.
+let expanded = false;
+
 // Listings shared from the phone that nobody has captured yet. The app knows only their
 // links until an agent or the extension saves them, which takes them off this list. How
 // to capture them is on the share landing; the board stays a compact list.
@@ -47,7 +50,11 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
   return (
     <>
       {!!pending?.length && (
-        <details className="group mb-2 rounded-lg border bg-card px-3">
+        <details
+          open={expanded}
+          onToggle={(event) => { expanded = event.currentTarget.open; }}
+          className="group mb-2 rounded-lg border bg-card px-3"
+        >
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-medium">
             <Inbox className="size-4 text-primary" aria-hidden />
             {pending.length === 1 ? "1 shared car" : `${pending.length} shared cars`} waiting for capture
