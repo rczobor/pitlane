@@ -60,7 +60,7 @@ export function YourTake({ listingId, notes, pros, cons }: Props) {
   return (
     <section aria-labelledby="your-take" className="space-y-4">
       <div>
-        <h2 id="your-take" className="font-semibold">
+        <h2 id="your-take" className="section-title">
           Your take
         </h2>
         <Separator className="mt-3" />
@@ -133,7 +133,7 @@ export function TakeReadout({ notes, pros, cons }: Omit<Props, "listingId">) {
   return (
     <section aria-labelledby="owner-take" className="space-y-4">
       <div>
-        <h2 id="owner-take" className="font-semibold">
+        <h2 id="owner-take" className="section-title">
           Owner's take
         </h2>
         <Separator className="mt-3" />

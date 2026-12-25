@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Inbox } from "lucide-react";
 import { useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { formatDateTime } from "./format";
@@ -47,10 +47,12 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
   return (
     <>
       {!!pending?.length && (
-        <section aria-labelledby="pending-heading" className="mb-6 max-w-xl">
-          <h2 id="pending-heading" className="font-semibold">
+        <details className="group mb-2 rounded-lg border bg-card px-3">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-medium">
+            <Inbox className="size-4 text-primary" aria-hidden />
             {pending.length === 1 ? "1 shared car" : `${pending.length} shared cars`} waiting for capture
-          </h2>
+            <ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden />
+          </summary>
           <Separator className="mt-2" />
           <ul className="divide-y">
             {pending.map((request, index) => (
@@ -71,7 +73,7 @@ export function PendingCaptures({ pending }: { pending: FunctionReturnType<typeo
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
       <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <AlertDialogContent finalFocus={afterRemoval}>

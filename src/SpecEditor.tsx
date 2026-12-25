@@ -183,7 +183,7 @@ function SheetRow({
                   "inline-flex min-h-8 max-w-full items-center rounded-lg border px-2.5 py-1 text-sm font-medium wrap-anywhere",
                   spec.source === "listing"
                     ? "border-dashed border-foreground/60 font-semibold"
-                    : "border-foreground bg-foreground text-background",
+                    : "border-primary bg-primary text-primary-foreground",
                 )}
               >
                 {/* As the cards and the comparison show it. */}

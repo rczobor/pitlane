@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The pit-stop lollipop sign: signal yellow on asphalt. -->
-  <rect width="32" height="32" rx="7" fill="#23272b"/>
-  <rect x="14.25" y="18" width="3.5" height="11" rx="1" fill="#8f9599"/>
-  <circle cx="16" cy="12" r="9.5" fill="#f4be1a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffe17f"/>
+      <stop offset=".46" stop-color="#ff8986"/>
+      <stop offset="1" stop-color="#fc38af"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#17112b"/>
+  <circle cx="32" cy="32" r="28" fill="url(#sun)"/>
+  <path stroke="#17112b" stroke-width="2.5" d="M3 36h58M3 43h58M8 50h48M13 57h38"/>
+  <path fill="#17112b" d="M17 60q2-21 17-36Q23 27 19 39q-2-10 7-15-7-1-16 5 5-11 20-9-3-5-13-7 11-4 18 5 4-10 15-10-8 5-10 11 11-5 18 5-9-4-16-1 10 3 8 15-4-10-12-12 3 6-1 12l-2-10Q24 42 25 61Z"/>
 </svg>

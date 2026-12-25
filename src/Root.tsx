@@ -1,14 +1,14 @@
 import { SignIn, UserButton, useClerk, useUser } from "@clerk/react";
 import { Link, Outlet } from "@tanstack/react-router";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { Columns3, Import, MapIcon, SlidersHorizontal } from "lucide-react";
+import { Columns3, Import, LayoutGrid, MapIcon, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-import { DecorationsToggle, Lights, SnowBank, Snowfall, Tree, useFestive } from "./Festive";
+import { GarageSign, Wordmark } from "./Brand";
+import { DecorationsToggle, Lights, SnowBank, Snowfall, useFestive } from "./Festive";
 import { useTitle } from "./useTitle";
 
 export function Root() {
@@ -20,17 +20,20 @@ export function Root() {
 // While sign-in status loads, and while a first sign-in sets up the board: the wordmark where
 // the signed-in header puts it, rather than a blank screen.
 function LoadingShell() {
-  const festive = useFestive();
   return (
     <div className="min-h-svh" aria-busy="true">
-      <header className={cn("flex items-center px-4 pt-6 pb-4 sm:px-8", festive.active && "pt-10 sm:pt-12")}>
-        <span className="condensed rounded-md bg-slab px-2 py-1 text-2xl leading-none font-extrabold tracking-tight text-slab-foreground">
-          Pitlane
-        </span>
-      </header>
+      <header className="topbar"><Wordmark /></header>
     </div>
   );
 }
+
+const pages = [
+  { to: "/", label: "Board", Icon: LayoutGrid },
+  { to: "/compare", label: "Compare", Icon: Columns3 },
+  { to: "/map", label: "Map", Icon: MapIcon },
+  { to: "/settings", label: "Models and key specs", Icon: SlidersHorizontal },
+  { to: "/add", label: "Add cars", Icon: Import },
+] as const;
 
 function SignedIn() {
   const { signOut } = useClerk();
@@ -81,71 +84,31 @@ function SignedIn() {
       >
         Skip to content
       </a>
-      <header
-        className={cn(
-          // Wraps the nav under the wordmark when both do not fit: in season the tree and the
-          // decorations button need more room than a narrow phone has.
-          "relative flex flex-wrap items-center justify-between gap-4 px-4 pt-6 pb-4 sm:px-8",
-          // The lights hang over the header's top; the wordmark starts under them.
-          festive.active && "pt-10 sm:pt-12",
-        )}
-      >
+      <header className="topbar">
         {festive.active && <Lights />}
-        <div className="flex items-end gap-2.5">
-          <Link
-            to="/"
-            className="condensed festive-slab relative rounded-md bg-slab px-2 py-1 text-2xl leading-none font-extrabold tracking-tight text-slab-foreground"
-          >
-            Pitlane
-          </Link>
-          {festive.active && <Tree />}
-        </div>
-        {/* Phones show the icons only; the labels stay for screen readers. Each icon takes a
-            44px tap (touch-target). Neighbours' tap boxes overlap by about 2px across the 4px
-            gap: wider spacing wrapped the header onto two rows on 360–375px phones in season. */}
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
-          <Link
-            to="/add"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
-            activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
-          >
-            {/* Not a "+": it opens the setup guide, not a form to add one car. */}
-            <Import data-icon="inline-start" aria-hidden />
-            <span className="max-sm:sr-only">Add cars</span>
-          </Link>
-          <Link
-            to="/compare"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
-            activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
-          >
-            <Columns3 data-icon="inline-start" aria-hidden />
-            <span className="max-sm:sr-only">Compare</span>
-          </Link>
-          <Link
-            to="/map"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
-            activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
-          >
-            <MapIcon data-icon="inline-start" aria-hidden />
-            <span className="max-sm:sr-only">Map</span>
-          </Link>
-          <Link
-            to="/settings"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "touch-target" })}
-            activeProps={{ className: "underline underline-offset-4 max-sm:bg-muted" }}
-          >
-            <SlidersHorizontal data-icon="inline-start" aria-hidden />
-            <span className="max-sm:sr-only">Models and key specs</span>
-          </Link>
+        <Link to="/" className="shrink-0"><Wordmark /></Link>
+        <nav aria-label="Main" className="flex flex-1 items-center justify-end gap-0.5 sm:gap-2">
+          {pages.map(({ to, label, Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: true, includeSearch: false }}
+              className={to === "/add" ? "nav-add" : to === "/" ? "nav-board" : undefined}
+              title={label}
+            >
+              <Icon aria-hidden />
+              <span className="max-[56rem]:sr-only">{label}</span>
+            </Link>
+          ))}
           {festive.season && <DecorationsToggle active={festive.active} onToggle={festive.toggle} />}
           {/* Sized like Clerk's avatar, which mounts a moment after the rest of the header:
               without the room kept, every link in the nav would slide left when it lands. */}
-          <div className="ml-2 flex size-7">
+          <div className="ml-1 flex size-7 sm:ml-3">
             <UserButton appearance={user && !user.hasImage ? inkAvatar(name.charAt(0).toUpperCase()) : undefined} />
           </div>
         </nav>
       </header>
-      <div id="main" tabIndex={-1} className="outline-none">
+      <div id="main" tabIndex={-1} className="pt-4 outline-none">
         <Outlet />
       </div>
       {festive.active && (
@@ -159,25 +122,12 @@ function SignedIn() {
 }
 
 function SignInScreen() {
-  const festive = useFestive();
   useTitle("Sign in");
   return (
-    // content-start: on phones the rows stack, and a stretched grid would hand the empty
-    // screen to the pit board until Clerk's form mounts below it, then shrink it.
-    <main className="relative grid min-h-svh content-start lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      {/* The pit board: the product's signature, the only yellow on the screen. In season it
-          snows on the board itself, behind the wordmark: there is nothing on it to misread. */}
-      <div className="relative isolate flex min-h-[28svh] items-end overflow-hidden bg-signal px-4 pt-10 pb-6 text-signal-foreground sm:px-8 lg:min-h-svh lg:px-12 lg:pb-12">
-        {festive.active && <Snowfall className="snowfall-board" />}
-        <p className="condensed text-[clamp(4.5rem,16vw,11rem)] leading-[0.8] font-extrabold tracking-tight">Pitlane</p>
-      </div>
-      {festive.active && (
-        <>
-          <Lights />
-          <Snowfall />
-        </>
-      )}
-      <div className="px-4 pt-10 pb-12 sm:px-8 lg:px-16 lg:pt-[18svh]">
+    <main className="sign-in">
+      <header className="topbar"><Wordmark /></header>
+      <GarageSign />
+      <div className="sign-in-form">
         {/* Hash routing keeps Clerk's steps out of the app's routes, and signing in
             returns to the page that was opened. Sign-up is invite-only, so invited
             people arrive through Clerk's email link. */}
@@ -194,17 +144,14 @@ function SignInScreen() {
   );
 }
 
-// Clerk draws a violet avatar for people without a photo: a second accent beside the signal
-// yellow. They get an ink disc with their initial instead (inverted in dark mode, like the
-// slabs), on the header button and in the menu it opens. A photo the user uploaded is shown
-// as it is.
+// Keep the initial legible against the dark header in both themes.
 function inkAvatar(letter: string) {
   const disc = (fontSize: string) => ({
-    backgroundColor: "var(--foreground)",
+    backgroundColor: "var(--signal)",
     "&::after": {
       content: JSON.stringify(letter),
       margin: "auto",
-      color: "var(--background)",
+      color: "var(--signal-foreground)",
       fontFamily: "inherit",
       fontSize,
       fontWeight: 700,

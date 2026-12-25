@@ -571,8 +571,8 @@ export function CarView({
         // Two columns: the car's "driver detail" (price, tier, facts) first in the source, so the
         // page's heading and its tier come first; the photos with the key specs under them (they
         // are checked against them), your take, options and description in the left column.
-        <div className={cn("mt-2 grid items-start gap-x-11", galleryColumns(theatre && listing.photos.length > 0))}>
-          <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-7">
+        <div className={cn("mt-2 grid items-start gap-x-8", galleryColumns(theatre && listing.photos.length > 0))}>
+          <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-5">
             {place("driver")}
             {place("numbers")}
             {place("takeReadout")}
@@ -653,7 +653,7 @@ function Section({
   return (
     <section aria-labelledby={id ?? headingId} className={cn("min-w-0", className)}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={id ?? headingId} className="font-semibold">
+        <h2 id={id ?? headingId} className="section-title">
           {title}
           {note && <span className="font-normal text-muted-foreground"> · {note}</span>}
         </h2>
@@ -707,7 +707,7 @@ function Description({ original, translation }: { original: string; translation?
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Seller's description</h2>
+        <h2 className="section-title">Seller's description</h2>
         {translation && (
           <Button variant="ghost" size="sm" className="-my-1" onClick={() => setShowOriginal(!showOriginal)}>
             <Languages data-icon="inline-start" aria-hidden />
@@ -742,7 +742,7 @@ export function ListingSkeleton({ theatre, backLink = true }: { theatre: boolean
   return (
     <main className="min-h-svh max-w-[1600px] px-4 pb-16 sm:px-8" aria-busy="true">
       {backLink && <BackLink />}
-      <div className={cn("mt-2 flex flex-col gap-7 lg:grid lg:items-start lg:gap-x-11", galleryColumns(theatre))}>
+      <div className={cn("mt-2 flex flex-col gap-7 lg:grid lg:items-start lg:gap-x-8", galleryColumns(theatre))}>
         {/* The photo edge to edge on phones, then the thumbnail strip in the page's gutter. */}
         <div className="max-sm:-mx-4">
           <Skeleton className="aspect-[4/3] rounded-none sm:rounded-xl" />

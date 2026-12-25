@@ -2,6 +2,7 @@ import { useParams } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { formatKm } from "./format";
+import { Wordmark } from "./Brand";
 import { useTheatre } from "./Gallery";
 import { CarView, ListingSkeleton } from "./ListingPage";
 import { useTitle } from "./useTitle";
@@ -18,12 +19,10 @@ export function SharedCar({ token }: { token: string }) {
   useTitle(shared === null ? "Link closed" : shared?.car.title);
   return (
     <div className="min-h-svh">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-6 pb-4 sm:px-8">
-        <span className="condensed rounded-md bg-slab px-2 py-1 text-2xl leading-none font-extrabold tracking-tight text-slab-foreground">
-          Pitlane
-        </span>
+      <header className="topbar mb-4 flex-wrap">
+        <Wordmark />
         {shared !== null && (
-          <p className="text-sm text-muted-foreground">A car shared from someone's watchlist · read-only</p>
+          <p className="text-sm text-white/80">A car shared from someone's watchlist · read-only</p>
         )}
       </header>
       {shared === undefined ? (

@@ -24,7 +24,7 @@ export function FitSection({ car, criteria, specDefs, keySpecs, modelId, readOnl
   const { checks, met, total, dealBreakers } = evaluate(car, criteria, specDefs, keySpecs, modelId);
   return (
     <section aria-labelledby="fit">
-      <h2 id="fit" className="font-semibold">
+      <h2 id="fit" className="section-title">
         {readOnly ? "How it fits the owner's criteria" : "How it fits"}
         {total > 0 && (
           <span className="font-normal text-muted-foreground tabular-nums">

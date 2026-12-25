@@ -184,9 +184,9 @@ export function StripTicks({
   return (
     <>
       <span className="flex flex-1 items-end pb-4 sm:hidden">
-        <span className="relative h-1 w-full rounded-[2px] bg-foreground/55">
+        <span className="relative h-1 w-full rounded-[2px] bg-input">
           <span
-            className="absolute inset-y-0 rounded-[2px] bg-foreground"
+            className="absolute inset-y-0 rounded-[2px] bg-primary"
             style={{ left: `${(view.first / count) * 100}%`, width: `${((view.last - view.first + 1) / count) * 100}%` }}
           />
         </span>
@@ -203,8 +203,8 @@ export function StripTicks({
         >
           <span
             className={cn(
-              "h-1 w-full rounded-[2px] bg-foreground/55",
-              index >= view.first && index <= view.last && "bg-foreground",
+              "h-1 w-full rounded-[2px] bg-input",
+              index >= view.first && index <= view.last && "bg-primary",
               // The pointed tick grows, keeping its on/off fill; only where a fine pointer points.
               pointed === index && "pointer-fine:h-2",
             )}

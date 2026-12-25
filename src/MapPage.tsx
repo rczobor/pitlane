@@ -1,8 +1,8 @@
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import mapboxgl from "mapbox-gl";
-import { ArrowLeft, House, X } from "lucide-react";
+import { House, X } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import type { Point } from "../shared/geo";
@@ -11,9 +11,10 @@ import { ListingCard } from "./ListingCard";
 import { createMap, homeMarker, mapUnavailable, pinOffset, span } from "./basemap";
 import { mapboxToken } from "./mapbox";
 import { countClass, homeClass, notchClass, pinClass, pinFor } from "./pins";
+import { PageHeading } from "./Brand";
 import { useTitle } from "./useTitle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,10 +33,7 @@ function MapSkeleton() {
   return (
     <div aria-busy="true">
       <div className="mt-4 mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="space-y-1">
-          <h1 className="condensed text-4xl leading-none font-extrabold">Map</h1>
-          <Skeleton className="h-6 w-40" />
-        </div>
+        <Skeleton className="h-6 w-40" />
         <Skeleton className="h-10 w-72 max-w-full" />
       </div>
       {mapboxToken && <Skeleton className="h-[50svh] min-h-72 rounded-lg sm:h-[60svh]" />}
@@ -48,10 +46,7 @@ export function MapPage() {
   useTitle("Map");
   return (
     <main className="px-4 pb-16 sm:px-8">
-      <Link to="/" className={buttonVariants({ variant: "ghost", className: "-ml-2.5" })}>
-        <ArrowLeft data-icon="inline-start" aria-hidden />
-        Board
-      </Link>
+      <PageHeading title="Map" />
       {board ? <MapView board={board} /> : <MapSkeleton />}
     </main>
   );
@@ -99,13 +94,10 @@ function MapView({ board }: { board: BoardData }) {
   return (
     <>
       <div className="mt-4 mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="space-y-1">
-          <h1 className="condensed text-4xl leading-none font-extrabold">Map</h1>
-          <p className="text-muted-foreground">
-            {places.length === 0 ? "No cars on the map yet" : `${count(board.listings.length - unplaced)} on the map`}
-            {unplaced > 0 && `, ${count(unplaced)} without a known location`}
-          </p>
-        </div>
+        <p className="text-muted-foreground">
+          {places.length === 0 ? "No cars on the map yet" : `${count(board.listings.length - unplaced)} on the map`}
+          {unplaced > 0 && `, ${count(unplaced)} without a known location`}
+        </p>
         <HomeControl home={board.home} />
       </div>
       {mapboxToken ? (
@@ -131,7 +123,7 @@ function MapView({ board }: { board: BoardData }) {
         {selected ? (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="font-semibold">
+              <h2 className="section-title">
                 {selected.location}
                 {board.home && (
                   <span className="font-normal"> · {formatDistance(board.home, selected.point)} away</span>
@@ -263,7 +255,7 @@ function CarMap({
   );
 }
 
-// The pit board in miniature: the best tier's letter (S in signal yellow), a dot for cars
+// The best tier's letter and colour, a dot for cars
 // not ranked yet, muted when every car there is rejected or gone. Plain DOM, as Mapbox
 // positions the element itself.
 function placeMarker(place: Place) {
@@ -291,20 +283,21 @@ function Legend({ home }: { home: boolean }) {
   return (
     <ul aria-label="Map legend" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
       <li className={item}>
-        <span className={pinClass(true, "signal")} aria-hidden>
+        <span className={pinClass(true, "S")} aria-hidden>
           S
         </span>
-        <span className={pinClass(true, "slab")} aria-hidden>
+        <span className={pinClass(true, "A")} aria-hidden>
           A
         </span>
+        <span className={pinClass(true, "B")} aria-hidden>B</span>
         Best tier at that place
       </li>
       <li className={item}>
-        <span className={pinClass(false, "slab")} aria-hidden />
+        <span className={pinClass(false, "watching")} aria-hidden />
         Watching
       </li>
       <li className={item}>
-        <span className={cn(pinClass(true, "slab"), "relative")} aria-hidden>
+        <span className={cn(pinClass(true, "A"), "relative")} aria-hidden>
           A<span className={countClass}>2</span>
         </span>
         Cars at one place

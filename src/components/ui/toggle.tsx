@@ -10,9 +10,9 @@ const toggleVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        // Pitlane's choice chips: outlined, and solid ink once picked.
+        // Pitlane's choice chips: outlined, with a solid fill once picked.
         outline:
-          "border border-input bg-transparent hover:bg-muted data-pressed:bg-foreground data-pressed:text-background",
+          "border border-input bg-transparent hover:bg-muted data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground",
       },
       size: {
         default:

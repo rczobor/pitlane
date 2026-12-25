@@ -19,7 +19,7 @@ const ledgerSize = 6;
 // names its spec, which keeps values such as "Black" (exterior or interior?) unambiguous.
 // States: confirmed (light fill), from the listing (dashed, the only dashed thing),
 // missing (× No), unknown (a bare "—"). A confirmed value the user prefers for this model
-// is a hit: the cell inverts to solid asphalt, so a lane shows why each car ranks where it does.
+// is a hit: the cell takes a lagoon fill, so a lane shows why each car ranks where it does.
 export function KeySpecLedger({
   specs,
   defs,
@@ -70,13 +70,13 @@ export const specTone = (spec: Pick<ResolvedSpec, "value" | "source">, { hit }: 
     "rounded-sm border border-transparent",
     spec.value !== null && spec.source === "you" && "bg-secondary/60 dark:bg-secondary",
     spec.value !== null && spec.source === "listing" && "border-dashed border-foreground/45",
-    hit && "bg-foreground text-background dark:bg-foreground",
+    hit && "bg-lagoon text-lagoon-foreground dark:bg-lagoon",
   );
 
 // The spec's name over its value. Muted grey on a confirmed cell's fill falls under 4.5:1,
 // so there it is the ink at 75%.
 const labelTone = (spec: ResolvedSpec, hit: boolean) =>
-  hit ? "text-background/75" : spec.value !== null && spec.source === "you" ? "text-foreground/75" : "text-muted-foreground";
+  hit ? "text-lagoon-foreground/90" : spec.value !== null && spec.source === "you" ? "text-foreground/75" : "text-muted-foreground";
 
 const marks = {
   year: ["Out", "outside the model's years"],
@@ -237,7 +237,7 @@ export function SpecMarks({ specs, defs, modelId }: { specs: ResolvedSpec[]; def
             specTone(spec, { hit }),
           )}
         >
-          <span className={cn("font-normal", hit ? "text-background/75" : "text-muted-foreground")}>
+          <span className={cn("font-normal", labelTone(spec, hit))}>
             {spec.name}
             <span className="sr-only">: </span>
           </span>

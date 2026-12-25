@@ -102,15 +102,15 @@ function PricePlate({ listing, size }: { listing: BoardListing; size: keyof type
   const change = priceChange(listing);
   const sizes = plateSizes[size];
   return (
-    <p className={cn("flex items-baseline rounded-tr-sm bg-plate text-plate-foreground", sizes.box)}>
+    <p className={cn("m-2.5 flex flex-wrap items-baseline rounded-md bg-plate text-plate-foreground shadow-lg", sizes.box)}>
       {/* A removed ad keeps its price unstruck; strikethrough would read as "reduced". */}
       {listing.status === "removed" && (
         <span className="self-center text-[0.6875rem] font-semibold tracking-wide text-plate-muted uppercase">Last price</span>
       )}
-      <span className={cn("condensed leading-none font-extrabold tabular-nums", sizes.price)}>{formatPrice(listing.price)}</span>
+      <span className={cn("leading-none font-extrabold tracking-tight tabular-nums [font-stretch:82%]", sizes.price)}>{formatPrice(listing.price)}</span>
       {/* Plain on the plate (owner's call): the chip stays for the car page and the tower. */}
       {change !== 0 && (
-        <span className={cn("font-semibold whitespace-nowrap text-plate-muted tabular-nums", sizes.change)}>
+        <span className={cn("font-bold whitespace-nowrap tabular-nums", change < 0 ? "text-[#75e9d8]" : "text-[#ffac92]", sizes.change)}>
           <span className="sr-only">{change < 0 ? "Down" : "Up"} </span>
           <span aria-hidden>{change < 0 ? "−" : "+"}</span>
           {formatPrice({ ...listing.price, amount: Math.abs(change) })}
@@ -248,24 +248,23 @@ export function ListingCard({
   let card: ReactNode;
   if (variant === "feature") {
     card = (
-      <div className="grid h-full overflow-hidden rounded-sm bg-card lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* 16:9 over the panel; beside it, the panel's content sets the height and the photo is
-            cropped to it, so the panel never has a dead band. */}
+      <div className="grid h-full overflow-hidden rounded-lg bg-card lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:has-[.take]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)]">
+        {/* Only reserve a third column when there are notes, pros or cons to show. */}
         <Photo listing={listing} className="aspect-video lg:aspect-auto lg:min-h-72">
           <PricePlate listing={listing} size="xl" />
         </Photo>
-        <div className="flex min-w-0 flex-col gap-4 p-4 sm:px-7 sm:py-6 lg:pb-7">
+        <div className="flex min-w-0 flex-col justify-center gap-3 p-5">
           {lotLine}
-          <h3 className="text-base leading-snug wrap-anywhere">{listing.title}</h3>
-          <dl className="flex flex-wrap gap-x-7 gap-y-2">
+          <h3 className="text-sm leading-snug wrap-anywhere text-muted-foreground">{listing.title}</h3>
+          <dl className="flex flex-wrap justify-between gap-2">
             <Figure label="Year" value={formatRegistrationYear(specs.firstRegistration)} mark={outside("year") && "year"} />
             <Figure label="Mileage" value={formatKm(specs.mileageKm)} mark={outside("mileage") && "mileage"} />
             {specs.powerKw !== undefined && <Figure label="Power" value={formatPower(specs.powerKw)} />}
           </dl>
           {badges}
           {ledger}
-          {take && <TakeLines listing={listing} />}
         </div>
+        {take && <TakeLines listing={listing} className="take bg-selected p-5 lg:col-span-2 xl:col-span-1 xl:justify-center xl:border-t-0 xl:border-l" />}
       </div>
     );
   } else if (variant === "index") {
@@ -302,9 +301,9 @@ export function ListingCard({
       // A lot is two rows: everything down to the stats, then the ledger. In the catalogue they
       // are its row's tracks (a subgrid), so every ledger in a row starts at one height;
       // elsewhere the ledger is pinned to the foot, so lots that end together align.
-      <div className={cn("min-w-0 rounded-sm bg-card", subgrid ? "row-span-2 grid grid-rows-subgrid" : "flex h-full flex-col")}>
+      <div className={cn("min-w-0 rounded-lg bg-card", subgrid ? "row-span-2 grid grid-rows-subgrid" : "flex h-full flex-col")}>
         <div className="flex flex-col">
-          <Photo listing={listing} className={cn("rounded-t-sm", compact ? "aspect-[4/3]" : "aspect-[3/2]")}>
+          <Photo listing={listing} className={cn("rounded-t-lg", compact ? "aspect-[3/2]" : "aspect-video")}>
             <PricePlate listing={listing} size={compact ? "sm" : "md"} />
           </Photo>
           {tierSlab}
@@ -332,7 +331,9 @@ export function ListingCard({
 
   const frame = cn(
     subgrid ? "row-span-2 grid grid-rows-subgrid" : "block h-full",
-    "w-(--board-card) shrink-0 scroll-mt-14 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    "w-(--board-card) shrink-0 scroll-mt-14 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    variant !== "index" && "ring-1 ring-border",
+    !preview && variant !== "index" && "transition-shadow hover:ring-2 hover:ring-primary",
     lifted && "-rotate-2 bg-card shadow-[0_18px_40px_rgb(0_0_0/0.28),0_2px_6px_rgb(0_0_0/0.2)]",
     className,
   );
@@ -367,14 +368,14 @@ export function TakeLines({ listing, className }: { listing: Pick<BoardListing, 
   ];
   return (
     <span className={cn("flex flex-col gap-1.5 border-t pt-3 text-sm leading-snug", className)}>
-      <span className="text-[0.6875rem] font-bold tracking-[0.07em] text-muted-foreground uppercase">Your take</span>
+      <span className="text-xs font-extrabold tracking-widest text-primary uppercase">Your take</span>
       {/* Clamped: a note has no length limit and the board is a glance; the car page has it whole. */}
       {notes && <span className="line-clamp-4 wrap-anywhere whitespace-pre-line">{notes}</span>}
       {lines.length > 0 && (
         <span role="list" className="flex flex-col gap-0.5">
           {lines.map(({ text, label, icon }, i) => (
             <span key={i} role="listitem" className="flex items-start gap-1.5">
-              <span className="mt-0.75 shrink-0 text-muted-foreground">{icon}</span>
+              <span className={cn("mt-0.75 shrink-0", label === "Pro" ? "text-lagoon" : "text-primary")}>{icon}</span>
               <span className="sr-only">{label}: </span>
               <span className="min-w-0 wrap-anywhere">{text}</span>
             </span>
@@ -393,7 +394,7 @@ function LotLine({ lot, model, large }: { lot?: number; model?: string; large: b
       {lot !== undefined && (
         <span
           className={cn(
-            "condensed font-bold tracking-[0.07em] whitespace-nowrap text-muted-foreground uppercase",
+            "font-extrabold tracking-wide whitespace-nowrap text-primary uppercase [font-stretch:85%]",
             large ? "text-sm" : "text-xs",
           )}
         >
@@ -401,7 +402,7 @@ function LotLine({ lot, model, large }: { lot?: number; model?: string; large: b
         </span>
       )}
       {model && (
-        <span className={cn("condensed leading-tight font-bold", large ? "text-[1.375rem] sm:text-[1.625rem]" : "text-[1.0625rem]")}>
+        <span className={cn("leading-none font-extrabold italic wrap-anywhere [font-stretch:80%]", large ? "text-3xl" : "text-xl")}>
           {model}
         </span>
       )}

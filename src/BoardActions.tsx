@@ -3,7 +3,7 @@ import type { SyntheticEvent } from "react";
 import { ordinal } from "./boardOrder";
 import { type BoardListing, formatPrice, type Tier, tiers } from "./format";
 import { resizedPhoto } from "./resizedPhoto";
-import { tierName } from "./TierSlab";
+import { tierColor, tierName } from "./TierSlab";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -145,8 +145,7 @@ export function MoveSheet({
                   className={cn(
                     "condensed h-11 min-w-11 px-3 font-extrabold",
                     label.length === 1 ? "text-2xl" : "text-lg",
-                    // The current tier is marked in ink, never in a slab's colour.
-                    option === tier && "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background",
+                    option === tier && cn("tier-badge border-transparent hover:text-signal-foreground", tierColor[option]),
                   )}
                 >
                   {label}
