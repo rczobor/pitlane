@@ -48,7 +48,10 @@ listing.
 **Snapshots are append-only.** Each capture that changes something adds a
 timestamped snapshot recording who captured it. Price history, days listed and
 removal come from the snapshots. A re-check with unchanged data only bumps
-`lastCheckedAt`.
+`lastCheckedAt`. Board reads use compact listing records. Descriptions,
+translations, equipment lists and photo URLs load separately on the car page.
+Captures and edits to key spec definitions update the board's suggestions.
+Older listings switch to this format in small batches when you open the board.
 
 **The app owns the re-check schedule,** not the agent. It decides what is due and
 enforces the minimum interval; an agent just works through the list. A failed or
@@ -86,16 +89,18 @@ limited to each source's own image host, and
 redirects are refused. A photo is stored once, whatever size a capture asks for. One the
 ad drops is kept but no longer shown, and comes back if the ad shows it again. A capture
 without photos leaves them as they are, since it most likely missed the gallery. A
-download that failed is tried again on the next capture, and one whose job died is
-queued again within the hour.
+download that failed is tried again on the next capture. Each batch schedules a
+one-off check an hour later to recover downloads whose job died.
 
 **Locations come from OpenStreetMap; maps come from Mapbox.** A seller's postcode
 and city (plus the country, when the listing shows it) are turned into coordinates
 by OpenStreetMap's Nominatim. A capture without the country (the extension never reads
 one) keeps the saved country while the location is unchanged. Unlike Mapbox's free geocoding, its results may be
-stored. One queue, run every minute, looks up new or moved sellers at no more than
-one request per second, as Nominatim's usage policy asks. A listing saved before
-this existed is located on its next re-check. Distances are straight lines from
+stored. The first capture with a seller location starts a lookup. One queue
+spaces requests at least a second apart and stops when empty. Temporary failures
+get two retries, then wait for the next capture. A completed lookup is final,
+including a search with no match. If a later capture contradicts the saved
+location, the old pin disappears. Distances are straight lines from
 the home you set on the map page. The map page and the car page's small map are
 live Mapbox maps in its Standard style (day or night, following the system theme);
 both stay within its free tier for one person's watchlist.

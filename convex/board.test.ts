@@ -2,6 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import type { Infer } from "convex/values";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { modules, seedOwner } from "./test.setup";
 import type { keySpec } from "./validators";
@@ -169,10 +170,11 @@ test("removing a car keeps a listing another board tracks, and deletes it with t
   const left = await t.run(async (ctx) => ({
     listing: await ctx.db.get("listings", listingId),
     snapshots: await ctx.db.query("snapshots").collect(),
+    extras: await ctx.db.query("listingExtras").collect(),
     photos: await ctx.db.query("photos").collect(),
     file: await ctx.storage.getUrl(storageId),
   }));
-  expect(left).toEqual({ listing: null, snapshots: [], photos: [], file: null });
+  expect(left).toEqual({ listing: null, snapshots: [], extras: [], photos: [], file: null });
 });
 
 test("the owner marks an ad removed and puts it back: the car keeps its tier and history; re-checks stop meanwhile", async () => {
@@ -217,6 +219,64 @@ const keySpecs = [
   { id: "seats", name: "Seats", kind: "choice" as const, choices: ["918 buckets", "Sport seats Plus"], models: [] },
   { id: "cage", name: "Roll cage", kind: "check" as const, choices: [], models: ["gt4"] },
 ];
+
+test("upgrading a legacy listing keeps its details and suggestions off the board read path", async () => {
+  const t = convexTest({ schema, modules, transactionLimits: true });
+  const boardId = await seedOwner(t);
+  const me = await signIn(t, "owner");
+  const url = listingSite.canonicalUrl("10000000000002");
+  const data = {
+    ...car,
+    description: "PDLS+ " + "x".repeat(12_000),
+    descriptionTranslation: { from: "de", text: "y".repeat(12_000) },
+    photoUrls: ["https://img.example.test/1.jpg"],
+  };
+  const id = await t.run(async (ctx) => {
+    await ctx.db.patch("boards", boardId, { keySpecs });
+    const listingId = await ctx.db.insert("listings", {
+      source: listingSite.id, externalId: "10000000000002", url, current: data, status: "available",
+      firstSeenAt: 1, lastCheckedAt: 2, lastChangedAt: 1, geo: { lat: 48, lng: 11 },
+    });
+    await ctx.db.insert("boardItems", { boardId, listingId, tier: "S", rank: 1, addedAt: 1, addedBy: "test" });
+    return listingId;
+  });
+  const readBoard = () => me.query(async (ctx) => {
+    const board = await ctx.runQuery(api.board.get, {});
+    return { board, bytes: (await ctx.meta.getTransactionMetrics()).bytesRead.used };
+  });
+  const before = await readBoard();
+  expect(before.board?.legacy).toEqual([id]);
+  const friend = await signIn(t, "friend");
+  await friend.mutation(api.board.upgrade, { listingIds: [id] });
+  expect((await readBoard()).board?.legacy).toEqual([id]);
+  await me.mutation(api.board.upgrade, { listingIds: [id] });
+  await me.mutation(api.board.upgrade, { listingIds: [id] });
+  const after = await readBoard();
+  expect(after.board?.legacy).toBeUndefined();
+  expect(after.board?.listings).toEqual(before.board?.listings);
+  expect(after.board?.listings[0].keySpecs[0]).toMatchObject({ value: "yes", source: "listing" });
+  expect(after.bytes).toBeLessThan(before.bytes / 4);
+  expect(await me.query(api.extension.saved, { url })).toEqual(data);
+  expect(await me.query(api.board.listing, { listingId: id })).toMatchObject({ ...data, geo: { lat: 48, lng: 11 } });
+  expect(await t.run((ctx) => ctx.db.query("listingExtras").collect())).toHaveLength(1);
+});
+
+test("capture changes refresh suggestions on each board, preserving user choices", async () => {
+  const { t, me, listingId } = await setup();
+  const friend = await signIn(t, "friend");
+  const [ownerBoard, friendBoard] = await t.run((ctx) => ctx.db.query("boards").collect());
+  const save = (boardId: Id<"boards">, description: string) => t.mutation(internal.listings.save, {
+    boardId, capturedBy: "test", url: listingSite.canonicalUrl("10000000000002"), data: { ...car, description },
+  });
+  await me.mutation(api.board.saveSettings, { models, keySpecs });
+  await me.mutation(api.board.setSpecValue, { listingId, specId: "pdls", value: "no" });
+  await friend.mutation(api.board.saveSettings, { models, keySpecs: [keySpecs[0]] });
+  await save(friendBoard._id, "PDLS+");
+  expect((await friend.query(api.board.get, {}))!.listings[0].keySpecs[0].value).toBe("yes");
+  expect((await me.query(api.board.get, {}))!.listings[0].keySpecs[0].value).toBe("no");
+  await save(ownerBoard._id, "New description");
+  expect((await friend.query(api.board.get, {}))!.listings[0].keySpecs[0].value).toBeNull();
+});
 
 async function setupWithSpecs(options: string[]) {
   const t = convexTest(schema, modules);

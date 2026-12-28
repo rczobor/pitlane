@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { zodToConvex } from "convex-helpers/server/zod4";
-import { listingData } from "../shared/listing";
+import { carDetails, listingData } from "../shared/listing";
 
+export const cardDetails = zodToConvex(carDetails.omit({ options: true }));
 export const listingDataValidator = zodToConvex(listingData);
 
 export const listingStatus = v.union(v.literal("available"), v.literal("removed"));

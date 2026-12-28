@@ -4,7 +4,8 @@ import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { appError } from "./errors";
 import { geocode } from "./geo";
-import { boardItem, boardListings, listingDetail, recordRemoved } from "./listings";
+import { suggestionsFor } from "./keySpecs";
+import { boardItem, boardListings, fullData, listingDetail, recordRemoved, upgradeBatchSize, upgradeListing } from "./listings";
 import { stopSharing } from "./shares";
 import { isOwner, viewerAccess } from "./users";
 import { boardModel, homeLocation, keySpec, tiers } from "./validators";
@@ -27,8 +28,21 @@ export const get = query({
       canMarkRemoved: await isOwner(ctx, access.userId),
       models: board.models ?? [],
       keySpecs: board.keySpecs ?? [],
-      listings: await boardListings(ctx, access.boardId),
+      ...(await boardListings(ctx, board)),
     };
+  },
+});
+
+// Upgrade existing boards in small batches on first use. Multiple tabs can
+// submit the same ids, and a car may have been deleted in the meantime.
+export const upgrade = mutation({
+  args: { listingIds: v.array(v.id("listings")) },
+  handler: async (ctx, { listingIds }) => {
+    const access = await viewerAccess(ctx);
+    if (!access || listingIds.length > upgradeBatchSize) throw appError("invalid", "Invalid board upgrade");
+    for (const id of listingIds) {
+      if (await boardItem(ctx, access.boardId, id)) await upgradeListing(ctx, id);
+    }
   },
 });
 
@@ -109,7 +123,7 @@ export const putBack = mutation({
       failingSince: undefined,
       failureReason: undefined,
     });
-    await ctx.db.insert("snapshots", { listingId, capturedAt: now, capturedBy: "web", status: "available", data: listing.current });
+    await ctx.db.insert("snapshots", { listingId, capturedAt: now, capturedBy: "web", status: "available", data: await fullData(ctx, listing.current) });
   },
 });
 
@@ -123,7 +137,7 @@ export const remove = mutation({
     // Adding the car again starts it unshared, so an old link never comes back to life.
     await stopSharing(ctx, board._id, listingId);
     // Agents may not add it back unless the user shares it again (see listings.save).
-    const { source, externalId } = (await ctx.db.get("listings", listingId))!;
+    const { source, externalId, current } = (await ctx.db.get("listings", listingId))!;
     const deleted = await ctx.db
       .query("deletedCars")
       .withIndex("by_board_source_external", (q) => q.eq("boardId", board._id).eq("source", source).eq("externalId", externalId))
@@ -148,6 +162,7 @@ export const remove = mutation({
       if (photo.storageId) await ctx.storage.delete(photo.storageId);
       await ctx.db.delete("photos", photo._id);
     }
+    if ("extrasId" in current) await ctx.db.delete("listingExtras", current.extrasId);
     await ctx.db.delete("listings", listingId);
   },
 });
@@ -190,9 +205,9 @@ export const setSpecValue = mutation({
     if (spec.kind === "choice") {
       if (!clean || clean.length > 60) throw appError("invalid", "Choices are 1–60 characters");
       if (!spec.choices.includes(clean)) {
-        await ctx.db.patch("boards", board._id, {
-          keySpecs: specs.map((s) => (s.id === specId ? { ...s, choices: [...s.choices, clean] } : s)),
-        });
+        const keySpecs = specs.map((s) => (s.id === specId ? { ...s, choices: [...s.choices, clean] } : s));
+        await ctx.db.patch("boards", board._id, { keySpecs });
+        await updateSuggestions(ctx, board._id, keySpecs);
       }
     }
     await ctx.db.patch("boardItems", item._id, { specValues: { ...rest, [specId]: clean } });
@@ -205,7 +220,11 @@ export const saveSettings = mutation({
     const access = await viewerAccess(ctx);
     if (!access) throw appError("not_found", "Board not found");
     const clean = cleanSettings(models, keySpecs);
+    const board = (await ctx.db.get("boards", access.boardId))!;
     await ctx.db.patch("boards", access.boardId, clean);
+    if (suggestionRules(board.keySpecs ?? []) !== suggestionRules(clean.keySpecs)) {
+      await updateSuggestions(ctx, access.boardId, clean.keySpecs);
+    }
     // What was stored, so the editor can adopt it (dropped preferences, trimmed names).
     return clean;
   },
@@ -213,6 +232,23 @@ export const saveSettings = mutation({
 
 type Model = Infer<typeof boardModel>;
 type KeySpec = Infer<typeof keySpec>;
+
+// Model selection, preferences and budgets do not change what the text says.
+function suggestionRules(specs: KeySpec[]) {
+  return JSON.stringify(specs.map(({ id, kind, name, choices }) => [id, kind, name, choices]));
+}
+
+// Names and choices (including ambiguous choices) can affect every suggestion.
+async function updateSuggestions(ctx: MutationCtx, boardId: Id<"boards">, specs: KeySpec[]) {
+  const items = await ctx.db.query("boardItems").withIndex("by_board", (q) => q.eq("boardId", boardId)).collect();
+  for (const item of items) {
+    const listing = (await ctx.db.get("listings", item.listingId))!;
+    const suggestions = suggestionsFor(specs, await fullData(ctx, listing.current));
+    if (JSON.stringify(item.suggestions) !== JSON.stringify(suggestions)) {
+      await ctx.db.patch("boardItems", item._id, { suggestions });
+    }
+  }
+}
 
 function cleanSettings(models: Model[], keySpecs: KeySpec[]) {
   const name = (raw: string, what: string) => {

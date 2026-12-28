@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules, seedOwner } from "./test.setup";
+import { listingData } from "../shared/listing";
 import { listingSite } from "../shared/sources";
 
 const canonicalUrl = listingSite.canonicalUrl("10000000000001");
@@ -101,9 +102,8 @@ test("adds a new listing to Watching and archives its photos", async () => {
 
   const saved = await call("save_listing", listing({ photoUrls: [photo(1), photo(2)] }));
   expect(saved.body).toMatchObject({ created: true, changed: true, priceChange: null });
-  // Only the timers already pending each round: runAllTimers would also chase timers the
-  // runtime keeps creating, and intermittently abort after 10,000 of them.
-  await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  await vi.advanceTimersByTimeAsync(50);
+  await t.finishInProgressScheduledFunctions();
 
   const detail = await call("get_listing", { listingId: saved.body.listingId });
   expect(detail.body).toMatchObject({
@@ -121,7 +121,10 @@ test("stores each photo once, hides the ones the ad drops, and shows them again 
   const { t, call } = await setup();
   // The listing site's image host takes the size in the query.
   const sized = (n: number, size: number) => `${photo(n)}?rule=mo-${size}.jpg`;
-  const settle = () => t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(50);
+    return t.finishInProgressScheduledFunctions();
+  };
   const shown = async (listingId: string) =>
     (await call("get_listing", { listingId })).body.photos.map((p: { sourceUrl: string; status: string }) => [p.sourceUrl, p.status]);
   const files = () => t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).length);
@@ -155,6 +158,50 @@ test("stores each photo once, hides the ones the ad drops, and shows them again 
   expect(card.coverUrl).toBe(cover);
 });
 
+test("selecting a cover reads a bounded number of rows even in a 60-photo gallery", async () => {
+  vi.useFakeTimers();
+  const t = convexTest({ schema, modules, transactionLimits: true });
+  const boardId = await seedOwner(t);
+  const { url, ...data } = listing({ photoUrls: Array.from({ length: 60 }, (_, i) => photo(i)) });
+  const { listingId } = await t.mutation(internal.listings.save, {
+    boardId, capturedBy: "test", url, data: listingData.parse(data),
+  });
+  const rows = await t.run((ctx) => ctx.db.query("photos").collect());
+  const settle = async (position: number) => {
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["jpeg"])));
+    const reads = await t.mutation(async (ctx) => {
+      await ctx.runMutation(internal.photos.settle, { photoId: rows[position]._id, status: "stored", storageId });
+      return (await ctx.meta.getTransactionMetrics()).documentsRead.used;
+    });
+    expect(reads).toBeLessThanOrEqual(4);
+    return storageId;
+  };
+  const cover = () => t.run(async (ctx) => (await ctx.db.get("listings", listingId))!.cover);
+  expect(await settle(59)).toBe(await cover());
+  const first = await settle(0);
+  await settle(20);
+  expect(await cover()).toBe(first);
+});
+
+test("photo recovery runs once after a batch and stops after recovering a lost job", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => new Response(new Blob(["jpeg"]), { headers: { "content-type": "image/jpeg" } }));
+  const { t, call } = await setup();
+  const { body } = await call("save_listing", listing({ seller: { type: "private" } }));
+  await t.run(async (ctx) => {
+    const jobs = await ctx.db.system.query("_scheduled_functions").collect();
+    const archive = jobs.find((job) => job.name.endsWith("photos:archive"))!;
+    await ctx.scheduler.cancel(archive._id);
+  });
+  for (const ms of [3_600_100, 100, 3_600_100]) {
+    await vi.advanceTimersByTimeAsync(ms);
+    await t.finishInProgressScheduledFunctions();
+  }
+  expect((await call("get_listing", { listingId: body.listingId })).body.photos[0].status).toBe("stored");
+  const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+  expect(jobs.some((job) => job.state.kind === "pending")).toBe(false);
+});
+
 test("a photo whose download job died is queued again", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("fetch", async () => new Response(new Blob(["jpeg"]), { headers: { "content-type": "image/jpeg" } }));
@@ -169,7 +216,8 @@ test("a photo whose download job died is queued again", async () => {
     await ctx.db.patch("photos", second._id, { queuedAt: Date.now() });
   });
   await t.mutation(internal.photos.retryStalled, {});
-  await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  await vi.advanceTimersByTimeAsync(50);
+  await t.finishInProgressScheduledFunctions();
   const statuses = (await call("get_listing", { listingId: body.listingId })).body.photos.map((p: { status: string }) => p.status);
   expect(statuses).toEqual(["stored", "pending"]);
 });
@@ -374,7 +422,7 @@ test("a capture without the seller's country keeps the saved one while the locat
   // An agent copies the location as the page renders it, here with a non-breaking space.
   const seller = { type: "dealer", location: "10115\u00a0Berlin", country: "DE" };
   const { body } = await call("save_listing", listing({ seller }));
-  await t.mutation(internal.geo.settle, { listingId: body.listingId, location: seller.location, country: "DE", geo: { lat: 52.53, lng: 13.38 } });
+  await t.run((ctx) => ctx.db.patch("listings", body.listingId, { geo: { lat: 52.53, lng: 13.38 }, geoPending: undefined }));
 
   // The extension has no country field and tidies whitespace, so its re-check of the same
   // page leaves the country out and spells the place with a plain space.
