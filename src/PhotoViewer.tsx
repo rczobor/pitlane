@@ -3,7 +3,7 @@ import { LayoutGrid, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type ReactZoomPanPinchRef, TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { Button } from "@/components/ui/button";
-import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
 import { resizedPhoto } from "./resizedPhoto";
 import { jumpTo, panWithMiddleButton, scrollBehavior, StripArrow, StripTicks, stripEnds, stripFade, usePointed, useStrip } from "./Strip";
@@ -160,22 +160,6 @@ function Slides({
               </CarouselItem>
             ))}
           </CarouselContent>
-          {photos.length > 1 && (
-            <>
-              <CarouselPrevious
-                variant="secondary"
-                size="icon-lg"
-                focusableWhenDisabled
-                className="left-3 size-10 rounded-lg data-disabled:pointer-events-none data-disabled:opacity-100 data-disabled:[&_svg]:opacity-40"
-              />
-              <CarouselNext
-                variant="secondary"
-                size="icon-lg"
-                focusableWhenDisabled
-                className="right-3 size-10 rounded-lg data-disabled:pointer-events-none data-disabled:opacity-100 data-disabled:[&_svg]:opacity-40"
-              />
-            </>
-          )}
         </div>
         {photos.length > 1 && (
           <Thumbnails
