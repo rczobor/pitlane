@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, query } from "./_generated/server";
 import { type Result, saveSnapshot } from "./agent";
-import { dueListings, findOnBoard } from "./listings";
+import { dueListings, findOnBoard, fullData } from "./listings";
 import { viewerAccess } from "./users";
 
 // Functions for the Chrome extension. It borrows the web app's Clerk session, so it
@@ -16,7 +16,7 @@ export const saved = query({
   handler: async (ctx, { url }) => {
     const access = await viewerAccess(ctx);
     const listing = access && (await findOnBoard(ctx, access.boardId, url));
-    return listing ? listing.current : null;
+    return listing ? fullData(ctx, listing.current) : null;
   },
 });
 

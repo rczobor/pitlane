@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 
 const maxPhotoBytes = 20 * 1024 * 1024;
 // Actions stop after ten minutes, and each download may take 30 s, so a long gallery carries
@@ -67,22 +67,41 @@ export const settle = internalMutation({
       return;
     }
     await ctx.db.patch("photos", photoId, result);
-    if (result.status === "stored") await refreshCover(ctx, photo.listingId);
+    // Only the earliest visible success can replace the cover. The index also
+    // handles out-of-order downloads and a gallery reordered during the job.
+    if (result.status === "stored" && !photo.retired && (await firstStoredPhoto(ctx, photo.listingId))?._id === photoId) {
+      await ctx.db.patch("listings", photo.listingId, { cover: result.storageId });
+    }
   },
 });
 
-// Run by convex/crons.ts: queues again the photos whose download job died (a timeout, a
-// restart) before it settled them. Photos from before `queuedAt` existed count as stalled.
+async function queueArchive(ctx: MutationCtx, photoIds: Id<"photos">[]) {
+  if (!photoIds.length) return;
+  await ctx.scheduler.runAfter(0, internal.photos.archive, { photoIds });
+  // A single recovery check per batch, even when the action needs continuations.
+  await ctx.scheduler.runAfter(stalledAfterMs, internal.photos.retryStalled, {});
+}
+
+// A batch started before the upgrade had no recovery check of its own.
+export async function resumePhotoRecovery(ctx: MutationCtx, listingId: Id<"listings">) {
+  const pending = await ctx.db
+    .query("photos")
+    .withIndex("by_cover", (q) => q.eq("listingId", listingId).eq("retired", undefined).eq("status", "pending"))
+    .first();
+  if (pending) await ctx.scheduler.runAfter(stalledAfterMs, internal.photos.retryStalled, {});
+}
+
+// A timeout or restart can leave pending photos behind. Old rows without queuedAt count too.
 export const retryStalled = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
     const stalled = await ctx.db
       .query("photos")
-      .withIndex("by_status", (q) => q.eq("status", "pending").lt("queuedAt", now - stalledAfterMs))
+      .withIndex("by_status", (q) => q.eq("status", "pending").lte("queuedAt", now - stalledAfterMs))
       .take(60);
     for (const photo of stalled) await ctx.db.patch("photos", photo._id, { queuedAt: now });
-    if (stalled.length) await ctx.scheduler.runAfter(0, internal.photos.archive, { photoIds: stalled.map((p) => p._id) });
+    await queueArchive(ctx, stalled.map((p) => p._id));
   },
 });
 
@@ -154,18 +173,20 @@ export async function syncPhotos(ctx: MutationCtx, listingId: Id<"listings">, ur
   for (const [key, photo] of best) {
     if (!captured.has(key) && !photo.retired) await ctx.db.patch("photos", photo._id, { retired: true });
   }
-  if (queued.length) await ctx.scheduler.runAfter(0, internal.photos.archive, { photoIds: queued });
+  await queueArchive(ctx, queued);
   await refreshCover(ctx, listingId);
 }
 
-// Keeps the listing's `cover` on its first stored photo, so the board reads no photo rows.
-export async function refreshCover(ctx: MutationCtx, listingId: Id<"listings">) {
-  const listing = await ctx.db.get("listings", listingId);
-  if (!listing) return;
-  const rows = await ctx.db
+// A single indexed row, regardless of gallery size or how many downloads failed.
+export function firstStoredPhoto(ctx: QueryCtx, listingId: Id<"listings">) {
+  return ctx.db
     .query("photos")
-    .withIndex("by_listing", (q) => q.eq("listingId", listingId))
-    .collect();
-  const cover = currentPhotos(rows).find((photo) => photo.status === "stored")?.storageId ?? null;
-  if (listing.cover !== cover) await ctx.db.patch("listings", listingId, { cover });
+    .withIndex("by_cover", (q) => q.eq("listingId", listingId).eq("retired", undefined).eq("status", "stored"))
+    .first();
+}
+
+async function refreshCover(ctx: MutationCtx, listingId: Id<"listings">) {
+  const listing = await ctx.db.get("listings", listingId);
+  const cover = (await firstStoredPhoto(ctx, listingId))?.storageId ?? null;
+  if (listing && listing.cover !== cover) await ctx.db.patch("listings", listingId, { cover });
 }

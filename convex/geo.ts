@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { z } from "zod";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { point } from "./validators";
 
 // Seller locations and the user's home become coordinates through OpenStreetMap's
@@ -28,56 +29,82 @@ export async function geocode(query: string, country?: string) {
   return hit ? { lat: hit.lat, lng: hit.lon, place: hit.display_name } : null;
 }
 
-// Run every minute by convex/crons.ts. Works through the queued seller locations one per
-// second; stops at the first failure and leaves the rest queued for the next run.
-export const locatePending = internalAction({
-  args: {},
-  handler: async (ctx) => {
-    const pending = await ctx.runQuery(internal.geo.pending, {});
-    for (const [index, { listingId, location, country }] of pending.entries()) {
-      if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1_100));
-      let found;
-      try {
-        found = await geocode(location, country);
-      } catch (error) {
-        console.warn(`Geocoding stopped at "${location}":`, error instanceof Error ? error.message : error);
-        return;
-      }
-      await ctx.runMutation(internal.geo.settle, {
-        listingId,
-        location,
-        country,
-        geo: found && { lat: found.lat, lng: found.lng },
-      });
-    }
+// Claim the queue in the same transaction that adds work. Concurrent saves see
+// the same worker, and the next request starts only after the previous one ends.
+export async function startGeocoder(ctx: MutationCtx) {
+  if (await ctx.db.query("geoWorker").first()) return;
+  const listing = await ctx.db
+    .query("listings")
+    .withIndex("by_geo_pending", (q) => q.eq("geoPending", true))
+    .first();
+  if (listing) await scheduleLookup(ctx, listing._id, 0);
+}
+
+async function scheduleLookup(ctx: MutationCtx, listingId: Id<"listings">, attempt: number) {
+  // A failed request or lost action leaves the retry scheduled. A successful
+  // lookup (including no match) cancels it.
+  const workerId = await ctx.db.insert("geoWorker", { listingId, attempt });
+  const retryId = await ctx.scheduler.runAfter(60_000 * 2 ** attempt, internal.geo.retry, { workerId });
+  await ctx.scheduler.runAfter(1_100, internal.geo.locatePending, { workerId, retryId });
+}
+
+export const pending = internalQuery({
+  args: { workerId: v.id("geoWorker") },
+  handler: async (ctx, { workerId }) => {
+    const worker = await ctx.db.get("geoWorker", workerId);
+    const listing = worker && (await ctx.db.get("listings", worker.listingId));
+    if (!listing?.geoPending) return null;
+    const { location, country } = listing.current.seller;
+    return { location, country };
   },
 });
 
-export const pending = internalQuery({
-  args: {},
-  handler: async (ctx) => {
-    const listings = await ctx.db
-      .query("listings")
-      .withIndex("by_geo_pending", (q) => q.eq("geoPending", true))
-      .take(20);
-    return listings.flatMap(({ _id, current: { seller } }) =>
-      seller.location ? [{ listingId: _id, location: seller.location, country: seller.country }] : [],
-    );
+const lookup = { workerId: v.id("geoWorker"), retryId: v.id("_scheduled_functions") };
+
+export const locatePending = internalAction({
+  args: lookup,
+  handler: async (ctx, args) => {
+    const seller = await ctx.runQuery(internal.geo.pending, { workerId: args.workerId });
+    let found;
+    try {
+      found = seller?.location ? await geocode(seller.location, seller.country) : null;
+    } catch (error) {
+      console.warn("Geocoding failed:", error instanceof Error ? error.message : error);
+      return;
+    }
+    await ctx.runMutation(internal.geo.settle, { ...args, ...seller, geo: found && { lat: found.lat, lng: found.lng } });
   },
 });
 
 export const settle = internalMutation({
-  args: {
-    listingId: v.id("listings"),
-    location: v.string(),
-    country: v.optional(v.string()),
-    geo: v.union(point, v.null()),
+  args: { ...lookup, location: v.optional(v.string()), country: v.optional(v.string()), geo: v.union(point, v.null()) },
+  handler: async (ctx, { workerId, retryId, location, country, geo }) => {
+    const worker = await ctx.db.get("geoWorker", workerId);
+    if (!worker) return;
+    await ctx.scheduler.cancel(retryId);
+    await ctx.db.delete("geoWorker", workerId);
+    const listing = await ctx.db.get("listings", worker.listingId);
+    const seller = listing?.current.seller;
+    if (listing?.geoPending && seller?.location === location && seller?.country === country) {
+      await ctx.db.patch("listings", worker.listingId, { geo, geoPending: undefined });
+    }
+    await startGeocoder(ctx);
   },
-  handler: async (ctx, { listingId, location, country, geo }) => {
+});
+
+export const retry = internalMutation({
+  args: { workerId: v.id("geoWorker") },
+  handler: async (ctx, { workerId }) => {
+    const worker = await ctx.db.get("geoWorker", workerId);
+    if (!worker) return;
+    await ctx.db.delete("geoWorker", workerId);
+    const { listingId, attempt } = worker;
     const listing = await ctx.db.get("listings", listingId);
-    // A save during the lookup may have moved the seller; that location is queued anew.
-    const { seller } = listing?.current ?? {};
-    if (!listing || seller?.location !== location || seller.country !== country) return;
-    await ctx.db.patch("listings", listingId, { geo, geoPending: undefined });
+    if (listing?.geoPending) {
+      if (attempt < 2) return scheduleLookup(ctx, listingId, attempt + 1);
+      // A persistent outage must not keep the deployment running forever.
+      await ctx.db.patch("listings", listingId, { geoPending: undefined });
+    }
+    await startGeocoder(ctx);
   },
 });

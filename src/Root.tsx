@@ -46,6 +46,11 @@ function SignedIn() {
   // (see main.tsx).
   useQuery(api.captures.pending);
   const ensureUser = useMutation(api.users.ensureUser);
+  const upgrade = useMutation(api.board.upgrade);
+  const legacy = board?.legacy;
+  useEffect(() => {
+    if (legacy) void upgrade({ listingIds: legacy }).catch(console.error);
+  }, [legacy, upgrade]);
   const [failed, setFailed] = useState(false);
   const festive = useFestive();
 

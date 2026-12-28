@@ -3,12 +3,41 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { clearCaptureRequest, findRequest } from "./captures";
 import { appError } from "./errors";
-import { resolveSpecs } from "./keySpecs";
-import { currentPhotos, syncPhotos } from "./photos";
+import { startGeocoder } from "./geo";
+import { resolveSpecs, suggestionsFor } from "./keySpecs";
+import { currentPhotos, firstStoredPhoto, resumePhotoRecovery, syncPhotos } from "./photos";
 import { listingDataValidator } from "./validators";
 import { isAllowedPhotoUrl, resolveListingUrl } from "../shared/sources";
 
 type ListingData = Infer<typeof listingDataValidator>;
+
+// Keep the board and due-list documents small. Older rows still hold a full
+// capture, so both formats work throughout the upgrade.
+export async function fullData(ctx: QueryCtx, current: Doc<"listings">["current"]): Promise<ListingData> {
+  if (!("extrasId" in current)) return current;
+  const { extrasId, details, ...card } = current;
+  const { _id, _creationTime, options, ...extras } = (await ctx.db.get("listingExtras", extrasId))!;
+  return { ...card, ...extras, details: { ...details, options } };
+}
+
+function extrasOf({ description, descriptionTranslation, photoUrls, details }: ListingData) {
+  return { description, descriptionTranslation, photoUrls, options: details.options };
+}
+
+async function storeCard(ctx: MutationCtx, data: ListingData, previous?: Doc<"listings">, before?: ListingData) {
+  const { options, ...details } = data.details;
+  const extras = extrasOf(data);
+  let extrasId: Id<"listingExtras">;
+  if (previous && "extrasId" in previous.current) {
+    extrasId = previous.current.extrasId;
+    if (!before || JSON.stringify(extrasOf(before)) !== JSON.stringify(extras)) {
+      await ctx.db.replace("listingExtras", extrasId, extras);
+    }
+  } else {
+    extrasId = await ctx.db.insert("listingExtras", extras);
+  }
+  return { title: data.title, price: data.price, seller: data.seller, details, extrasId };
+}
 
 const tierOrder: Doc<"boardItems">["tier"][] = ["S", "A", "B", "watching", "rejected"];
 
@@ -48,17 +77,16 @@ export const save = internalMutation({
 
     // A capture without a translation (the extension, or an agent that skipped it) keeps the
     // one already saved, as long as the description it translates is unchanged.
-    const before = existing?.current;
+    const before = existing ? await fullData(ctx, existing.current) : undefined;
     const keptTranslation =
       !captured.descriptionTranslation &&
       before &&
       squash(before.description ?? "") === squash(captured.description ?? "") &&
       before.descriptionTranslation;
-    // The same place keeps its saved spelling, since whitespace carries no meaning, and its
-    // saved country when the capture has none (the extension never reads it). Either would
-    // otherwise count as a change and look the seller up again.
+    // A partial re-check can omit the location or country. Keep the saved spelling
+    // and country for the same place (the extension never reads a country).
     const seller =
-      before && squash(before.seller.location ?? "") === squash(captured.seller.location ?? "")
+      before && (!captured.seller.location || squash(before.seller.location ?? "") === squash(captured.seller.location))
         ? {
             ...captured.seller,
             ...(before.seller.location && { location: before.seller.location }),
@@ -67,26 +95,32 @@ export const save = internalMutation({
         : captured.seller;
     const data = { ...captured, ...(keptTranslation && { descriptionTranslation: keptTranslation }), seller };
 
+    const current = await storeCard(ctx, data, existing ?? undefined, before);
+    const queueLocation =
+      capturedBy !== "fixtures" && !!seller.location && existing?.geo === undefined && !existing?.geoPending;
     let listingId: Id<"listings">;
     let changed = true;
     let priceChange = null;
-    if (existing) {
+    if (existing && before) {
       listingId = existing._id;
-      changed = existing.status !== "available" || fingerprint(existing.current) !== fingerprint(data);
-      const before = existing.current.price;
-      if (before.amount !== data.price.amount || before.currency !== data.price.currency) {
-        priceChange = { from: before, to: data.price };
+      changed = existing.status !== "available" || fingerprint(before) !== fingerprint(data);
+      if (before.price.amount !== data.price.amount || before.price.currency !== data.price.currency) {
+        priceChange = { from: before.price, to: data.price };
       }
+      const moved = before.seller.location !== seller.location ||
+        (before.seller.country !== undefined && before.seller.country !== seller.country);
       await ctx.db.patch("listings", listingId, {
         status: "available",
-        current: data,
+        current,
         lastCheckedAt: now,
         removedAt: undefined,
         lastFailedCheckAt: undefined,
         failingSince: undefined,
         failureReason: undefined,
         ...(changed && { lastChangedAt: now }),
-        ...locateUpdate(existing, data.seller),
+        ...(queueLocation && { geoPending: true }),
+        // Never display the old coordinates if a later capture contradicts them.
+        ...(existing.geo && moved && { geo: null }),
         ...(existing.firstPrice === undefined && { firstPrice: (await firstSnapshotPrice(ctx, listingId)) ?? data.price }),
       });
     } else {
@@ -95,21 +129,28 @@ export const save = internalMutation({
         externalId: ref.externalId,
         url: ref.canonicalUrl,
         status: "available",
-        current: data,
+        current,
         firstSeenAt: now,
         lastCheckedAt: now,
         lastChangedAt: now,
-        ...(data.seller.location && { geoPending: true }),
+        ...(queueLocation && { geoPending: true }),
         firstPrice: data.price,
         cover: null,
       });
     }
 
+    if (existing && !("extrasId" in existing.current)) await resumeJobs(ctx, existing);
+    if (queueLocation) await startGeocoder(ctx);
     if (changed) {
       await ctx.db.insert("snapshots", { listingId, capturedAt: now, capturedBy, status: "available", data });
     }
-    await syncPhotos(ctx, listingId, data.photoUrls);
-    await ensureOnBoard(ctx, boardId, listingId, capturedBy, now);
+    if (data.photoUrls.length || (existing && existing.cover === undefined)) {
+      await syncPhotos(ctx, listingId, data.photoUrls);
+    }
+    if (!onBoard) {
+      await ctx.db.insert("boardItems", { boardId, listingId, tier: "watching", rank: now, addedAt: now, addedBy: capturedBy });
+    }
+    if (changed || !onBoard || !onBoard.suggestions) await refreshSuggestions(ctx, listingId, data);
     await clearCaptureRequest(ctx, boardId, ref);
     return { listingId, created: !existing, changed, priceChange };
   },
@@ -213,7 +254,7 @@ export async function recordRemoved(ctx: MutationCtx, listing: Doc<"listings">, 
 
 export const listForBoard = internalQuery({
   args: { boardId: v.id("boards") },
-  handler: (ctx, { boardId }) => boardListings(ctx, boardId),
+  handler: async (ctx, { boardId }) => (await boardListings(ctx, (await ctx.db.get("boards", boardId))!)).listings,
 });
 
 export const getForBoard = internalQuery({
@@ -221,23 +262,29 @@ export const getForBoard = internalQuery({
   handler: (ctx, { boardId, listingId }) => listingDetail(ctx, boardId, listingId),
 });
 
+export const upgradeBatchSize = 12;
+
 // The board in tier order, with what a card needs: specs without the options list, and a cover photo.
-export async function boardListings(ctx: QueryCtx, boardId: Id<"boards">) {
+export async function boardListings(ctx: QueryCtx, board: Doc<"boards">) {
+  const boardId = board._id;
   const items = await ctx.db
     .query("boardItems")
     .withIndex("by_board", (q) => q.eq("boardId", boardId))
     .collect();
   items.sort((a, b) => tierOrder.indexOf(a.tier) - tierOrder.indexOf(b.tier) || a.rank - b.rank);
-  const board = (await ctx.db.get("boards", boardId))!;
   const modelIds = new Set((board.models ?? []).map((m) => m.id));
-  return Promise.all(
+  const legacy: Id<"listings">[] = [];
+  const listings = await Promise.all(
     items.map(async (item) => {
       const listing = (await ctx.db.get("listings", item.listingId))!;
-      const { options: _, ...specs } = listing.current.details;
+      if (!("extrasId" in listing.current)) legacy.push(listing._id);
+      const details = listing.current.details;
+      const specs = "options" in details ? withoutOptions(details) : details;
+      const suggestions = item.suggestions ?? suggestionsFor(board.keySpecs ?? [], await fullData(ctx, listing.current));
       // Read from the listing itself, so a photo download or a new snapshot elsewhere does not
       // re-run the whole board. Listings not saved since these fields came look them up.
       const firstPrice = listing.firstPrice ?? (await firstSnapshotPrice(ctx, listing._id));
-      const cover = listing.cover !== undefined ? listing.cover : await firstStoredPhoto(ctx, listing._id);
+      const cover = listing.cover !== undefined ? listing.cover : (await firstStoredPhoto(ctx, listing._id))?.storageId;
       return {
         listingId: listing._id,
         url: listing.url,
@@ -253,7 +300,7 @@ export async function boardListings(ctx: QueryCtx, boardId: Id<"boards">) {
         geo: listing.geo ?? null,
         // A deleted model leaves its cars without one.
         modelId: item.modelId && modelIds.has(item.modelId) ? item.modelId : null,
-        keySpecs: resolveSpecs(board, item, listing),
+        keySpecs: resolveSpecs(board, item, suggestions),
         coverUrl: cover ? await ctx.storage.getUrl(cover) : null,
         firstPrice: firstPrice ?? listing.current.price,
         notes: item.notes ?? "",
@@ -265,6 +312,11 @@ export async function boardListings(ctx: QueryCtx, boardId: Id<"boards">) {
       };
     }),
   );
+  return { listings, ...(legacy.length > 0 && { legacy: legacy.slice(0, upgradeBatchSize) }) };
+}
+
+function withoutOptions({ options, ...specs }: ListingData["details"]) {
+  return specs;
 }
 
 // Null when the id is malformed or the listing is not on this board.
@@ -275,6 +327,7 @@ export async function listingDetail(ctx: QueryCtx, boardId: Id<"boards">, rawId:
 
   const listing = (await ctx.db.get("listings", listingId))!;
   const board = (await ctx.db.get("boards", boardId))!;
+  const data = await fullData(ctx, listing.current);
   const snapshots = await ctx.db
     .query("snapshots")
     .withIndex("by_listing", (q) => q.eq("listingId", listingId))
@@ -289,7 +342,7 @@ export async function listingDetail(ctx: QueryCtx, boardId: Id<"boards">, rawId:
     url: listing.url,
     tier: item.tier,
     modelId: item.modelId && (board.models ?? []).some((m) => m.id === item.modelId) ? item.modelId : null,
-    keySpecs: resolveSpecs(board, item, listing),
+    keySpecs: resolveSpecs(board, item, item.suggestions ?? suggestionsFor(board.keySpecs ?? [], data)),
     status: listing.status,
     firstSeenAt: listing.firstSeenAt,
     lastCheckedAt: listing.lastCheckedAt,
@@ -301,7 +354,7 @@ export async function listingDetail(ctx: QueryCtx, boardId: Id<"boards">, rawId:
     notes: item.notes ?? "",
     pros: item.pros ?? [],
     cons: item.cons ?? [],
-    ...listing.current,
+    ...data,
     history: snapshots.map((s) => ({
       capturedAt: s.capturedAt,
       capturedBy: s.capturedBy,
@@ -325,15 +378,31 @@ export function boardItem(ctx: QueryCtx, boardId: Id<"boards">, listingId: Id<"l
     .unique();
 }
 
-async function ensureOnBoard(
-  ctx: MutationCtx,
-  boardId: Id<"boards">,
-  listingId: Id<"listings">,
-  addedBy: string,
-  now: number,
-) {
-  if (await boardItem(ctx, boardId, listingId)) return;
-  await ctx.db.insert("boardItems", { boardId, listingId, tier: "watching", rank: now, addedAt: now, addedBy });
+// A shared listing can suggest different values on boards with different specs.
+async function refreshSuggestions(ctx: MutationCtx, listingId: Id<"listings">, data: ListingData) {
+  const items = await ctx.db.query("boardItems").withIndex("by_listing", (q) => q.eq("listingId", listingId)).collect();
+  for (const item of items) {
+    const board = (await ctx.db.get("boards", item.boardId))!;
+    await ctx.db.patch("boardItems", item._id, { suggestions: suggestionsFor(board.keySpecs ?? [], data) });
+  }
+}
+
+export async function upgradeListing(ctx: MutationCtx, listingId: Id<"listings">) {
+  const listing = await ctx.db.get("listings", listingId);
+  if (!listing || "extrasId" in listing.current) return;
+  await ctx.db.patch("listings", listingId, {
+    current: await storeCard(ctx, listing.current),
+    firstPrice: listing.firstPrice ?? (await firstSnapshotPrice(ctx, listingId)) ?? listing.current.price,
+    cover: listing.cover === undefined ? (await firstStoredPhoto(ctx, listingId))?.storageId ?? null : listing.cover,
+  });
+  await refreshSuggestions(ctx, listingId, listing.current);
+  await resumeJobs(ctx, listing);
+}
+
+// Only old captures can have work left behind by the former cron jobs.
+async function resumeJobs(ctx: MutationCtx, listing: Doc<"listings">) {
+  if (listing.geoPending) await startGeocoder(ctx);
+  await resumePhotoRecovery(ctx, listing._id);
 }
 
 // The first price seen, so cards can show how far it has moved.
@@ -348,32 +417,11 @@ async function firstSnapshotPrice(ctx: QueryCtx, listingId: Id<"listings">) {
   return first?.data?.price;
 }
 
-async function firstStoredPhoto(ctx: QueryCtx, listingId: Id<"listings">) {
-  const photo = await ctx.db
-    .query("photos")
-    .withIndex("by_listing", (q) => q.eq("listingId", listingId))
-    // One listing's photos, in order: the first stored one is the cover.
-    // oxlint-disable-next-line @convex-dev/no-filter-in-query
-    .filter((q) => q.eq(q.field("status"), "stored"))
-    .first();
-  return photo?.storageId ?? null;
-}
-
 function findDeleted(ctx: QueryCtx, boardId: Id<"boards">, { source, externalId }: { source: string; externalId: string }) {
   return ctx.db
     .query("deletedCars")
     .withIndex("by_board_source_external", (q) => q.eq("boardId", boardId).eq("source", source).eq("externalId", externalId))
     .unique();
-}
-
-// Queues the seller's location for the geocoder (convex/geo.ts) when it is new or has
-// moved. A listing saved before geocoding existed is queued on its next re-check.
-function locateUpdate(listing: Doc<"listings">, seller: ListingData["seller"]) {
-  const before = listing.current.seller;
-  if (before.location !== seller.location || before.country !== seller.country) {
-    return { geo: undefined, geoPending: seller.location ? (true as const) : undefined };
-  }
-  return listing.geo === undefined && seller.location ? { geoPending: true as const } : {};
 }
 
 // Photo URLs are excluded because CDNs may rotate them without the listing changing.

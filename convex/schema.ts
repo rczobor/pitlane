@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { boardModel, homeLocation, keySpec, listingDataValidator, listingStatus, point, tiers } from "./validators";
+import { boardModel, cardDetails, homeLocation, keySpec, listingDataValidator, listingStatus, point, tiers } from "./validators";
 
 export default defineSchema({
   users: defineTable({
@@ -24,7 +24,13 @@ export default defineSchema({
     url: v.string(),
     status: listingStatus,
     // Last data seen while available; kept after removal.
-    current: listingDataValidator,
+    current: v.union(
+      listingDataValidator, // Older listings, until the board is upgraded.
+      listingDataValidator.pick("title", "price", "seller").extend({
+        details: cardDetails,
+        extrasId: v.id("listingExtras"),
+      }),
+    ),
     firstSeenAt: v.number(),
     lastCheckedAt: v.number(),
     lastChangedAt: v.number(),
@@ -34,8 +40,8 @@ export default defineSchema({
     // When the current run of failed re-checks began; the longer it runs, the longer the wait.
     failingSince: v.optional(v.number()),
     failureReason: v.optional(v.string()),
-    // The seller's location as coordinates: null when the geocoder found nothing, unset
-    // until it has been looked up. `geoPending` queues the lookup (convex/geo.ts).
+    // Null when a lookup found nothing or its result no longer applies. Unset
+    // until a lookup completes. geoPending queues the lookup (convex/geo.ts).
     geo: v.optional(v.union(point, v.null())),
     geoPending: v.optional(v.literal(true)),
     // What a board card shows without reading the listing's history and photos: the first
@@ -46,6 +52,18 @@ export default defineSchema({
   })
     .index("by_source_external", ["source", "externalId"])
     .index("by_geo_pending", ["geoPending"]),
+
+  // Full captures and spec matching need these fields. Board reads skip them.
+  listingExtras: defineTable({
+    ...listingDataValidator.pick("description", "descriptionTranslation", "photoUrls").fields,
+    options: v.array(v.string()),
+  }),
+
+  // At most one seller lookup in flight, shared by all boards.
+  geoWorker: defineTable({
+    listingId: v.id("listings"),
+    attempt: v.number(),
+  }),
 
   // Append-only history: one row per capture that changed something.
   snapshots: defineTable({
@@ -69,6 +87,7 @@ export default defineSchema({
     retired: v.optional(v.boolean()),
   })
     .index("by_listing", ["listingId", "position"])
+    .index("by_cover", ["listingId", "retired", "status", "position"])
     .index("by_status", ["status", "queuedAt"]),
 
   // A listing's place on a board: the user's decision, never set by agents.
@@ -80,6 +99,8 @@ export default defineSchema({
     addedAt: v.number(),
     addedBy: v.string(),
     modelId: v.optional(v.string()),
+    // Matches from the listing text for every spec on this board, including other models.
+    suggestions: v.optional(v.record(v.string(), v.string())),
     // The user's own key-spec values by spec id: "yes"/"no" for checks, the choice for choices.
     specValues: v.optional(v.record(v.string(), v.string())),
     // The user's own take on the car.
