@@ -1,7 +1,7 @@
 import { Maximize2Icon, RectangleHorizontalIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -187,33 +187,17 @@ export function Gallery({ photos, removed, removedAt, className, theatre, onThea
               </TooltipContent>
             </Tooltip>
           </div>
+          {/* Phones only: wider screens show the count beside the thumbnails' ticks. */}
           {photos.length > 1 && (
-            <>
-              {/* Focusable when disabled: otherwise reaching either end drops focus to the
-                  page, where check mode's shortcuts would take the next key press. */}
-              <CarouselPrevious
-                variant="secondary"
-                size="icon-lg"
-                focusableWhenDisabled
-                className="left-3 size-10 rounded-lg data-disabled:pointer-events-none data-disabled:opacity-100 data-disabled:[&_svg]:opacity-40"
-              />
-              <CarouselNext
-                variant="secondary"
-                size="icon-lg"
-                focusableWhenDisabled
-                className="right-3 size-10 rounded-lg data-disabled:pointer-events-none data-disabled:opacity-100 data-disabled:[&_svg]:opacity-40"
-              />
-              {/* Phones only: wider screens show the count beside the thumbnails' ticks. */}
-              <PhotoCount
-                index={index}
-                total={photos.length}
-                onShowAll={() => setSheet(true)}
-                className={cn(
-                  "absolute right-3 bottom-3 rounded-full bg-black/75 px-2.5 py-1 text-white hover:bg-black/90 sm:hidden",
-                  removed && "bottom-15",
-                )}
-              />
-            </>
+            <PhotoCount
+              index={index}
+              total={photos.length}
+              onShowAll={() => setSheet(true)}
+              className={cn(
+                "absolute right-3 bottom-3 rounded-full bg-black/75 px-2.5 py-1 text-white hover:bg-black/90 sm:hidden",
+                removed && "bottom-15",
+              )}
+            />
           )}
         </div>
         {photos.length > 1 && (
